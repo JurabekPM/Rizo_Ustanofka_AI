@@ -114,3 +114,62 @@ test('identifies an incomplete response and retrieves the same transcription on 
   assert.equal(second.status, 200);
   assert.deepEqual(await second.json(), { status: 'completed', text: 'Nasos 200-2' });
 });
+
+test('reuses the Android request ID when an upload is sent again', async t => {
+  const keys = [];
+  const provider = await listen(t, createServer(async (request, response) => {
+    keys.push(request.headers['idempotency-key']);
+    for await (const chunk of request) {
+      // Drain the multipart upload before responding.
+    }
+    if (keys.length === 1) {
+      response.writeHead(503).end();
+    } else {
+      response.writeHead(202).end(JSON.stringify({ id: JobId }));
+    }
+  }));
+  const base = await listen(t, createRizoServer({ apiKey: 'local-test', voiceLabUrl: provider }));
+
+  const first = await fetch(base + '/transcriptions', upload);
+  assert.equal(first.status, 503);
+  assert.deepEqual(await first.json(), { error: 'provider_unavailable' });
+  const retry = await fetch(base + '/transcriptions', upload);
+  assert.equal(retry.status, 202);
+  assert.deepEqual(await retry.json(), { id: JobId });
+  assert.deepEqual(keys, [RequestId, RequestId]);
+});
+
+test('rejects invalid upload requests before forwarding and preserves the provider error contract', async t => {
+  let providerCalls = 0;
+  const provider = await listen(t, createServer(async (request, response) => {
+    providerCalls++;
+    for await (const chunk of request) {
+      // Drain the multipart upload before responding.
+    }
+    response.writeHead(422).end();
+  }));
+  const endpoint = (await listen(t, createRizoServer({ apiKey: 'local-test', voiceLabUrl: provider }))) + '/transcriptions';
+  const invalidId = await fetch(endpoint, {
+    ...upload,
+    headers: { 'Content-Type': 'application/octet-stream', 'Idempotency-Key': 'invalid-id' },
+  });
+  assert.equal(invalidId.status, 400);
+  assert.deepEqual(await invalidId.json(), { error: 'invalid_request_id' });
+
+  const invalidMedia = await fetch(endpoint, {
+    ...upload,
+    headers: { ...upload.headers, 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(invalidMedia.status, 415);
+  assert.deepEqual(await invalidMedia.json(), { error: 'invalid_audio' });
+
+  const missingAudio = await fetch(endpoint, { ...upload, body: new Uint8Array() });
+  assert.equal(missingAudio.status, 400);
+  assert.deepEqual(await missingAudio.json(), { error: 'missing_audio' });
+  assert.equal(providerCalls, 0);
+
+  const rejected = await fetch(endpoint, upload);
+  assert.equal(rejected.status, 422);
+  assert.deepEqual(await rejected.json(), { error: 'invalid_audio' });
+  assert.equal(providerCalls, 1);
+});

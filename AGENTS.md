@@ -18,6 +18,11 @@ Vazifani boshlashdan oldin [loyiha qaydini](docs/PROJECT_CONTEXT.md) o‘qing. S
 - Compose holatni o‘qiydi va voqealarni ViewModelga beradi. Ekranga tegishli animatsiya progressi va scroll UI’da, saqlanadigan tovarlar repository’da turadi. Xabarlarni `strings.xml`da yozing. Kod, son va o‘lchovlarda ma’noli belgilarni saqlang.
 - Avvalgi `products.json`, ilova identifikatori va Excel eksporti bilan moslikni tekshiring. Refaktorni tegishli vazifa doirasida kichik bosqichlarda qiling. Takrorlangan mantiqni bir joyga yig‘ing va izohda qaror sababini yozing.
 
+## Rizo Server arxitekturasi
+
+- `server/domain` transkripsiya amallari, so‘rov identifikatorlari va audio hajmi qoidalarini saqlaydi. `server/data` VoiceLab’ga murojaat qiladi va uning javobini `domain` ishlatadigan formatga o‘giradi.
+- `server/presentation` HTTP marshrutlari, yuklama formati, ruxsat berilgan mijozlar va HTTP javoblarini boshqaradi. `server/server.mjs` qatlamlarni ulaydi va serverni ishga tushiradi. Server HTTP shartnomasi o‘zgarsa, Android mijozini ham tekshiring.
+
 ## Tekshiruv
 
 ```powershell
