@@ -1,18 +1,29 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.products.data
+
+import com.example.rizoustanofkaai.products.domain.Product
+import com.example.rizoustanofkaai.products.domain.ProductExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import java.io.OutputStream
 import java.io.Writer
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-internal object ExcelExport {
+internal object ExcelExport : ProductExporter {
     const val MimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
     private const val SheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     private const val PackageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships"
     private const val OfficeRelationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
-    fun write(output: OutputStream, names: List<String>) {
+    override suspend fun export(products: List<Product>, openDestination: () -> OutputStream) {
+        withContext(Dispatchers.IO) {
+            write(openDestination(), products.map(Product::name))
+        }
+    }
+
+    private fun write(output: OutputStream, names: List<String>) {
         ZipOutputStream(output).use { zip ->
             zip.entry("[Content_Types].xml") {
                 write("""

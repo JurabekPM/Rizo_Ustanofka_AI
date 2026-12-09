@@ -10,12 +10,12 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 
 | Vazifa | Hozirgi fayllar | Keyingi o‘zgarishlar uchun joy |
 |---|---|---|
-| Tovar modeli, saqlash va eksport | `RizoData.kt`, `RizoViewModel.kt`, `ExcelExport.kt` | Tovar modeli va repository shartnomasi `domain`da. JSON hamda Excel formatlari `data`da. |
-| Ovoz yozish va matnga aylantirish | `AudioCapture.kt`, `RizoData.kt`, `RizoViewModel.kt` | Ovozga tegishli shartnoma `domain`da. Android yozgichi, HTTP so‘rovlari, qayta urinish va tashqi javobni o‘girish `data` yoki platforma qatlamida. |
-| Ekran, ruxsatlar va holat | `MainActivity.kt`, `RizoViewModel.kt`, `RizoScreen.kt`, `InventoryAppBar.kt`, `VoiceInterface.kt`, `ui/theme` | `presentation` holat va ekranlarni saqlaydi. Android ruxsatlari Activity yoki ekranning Android kirish nuqtasida boshqariladi. |
+| Tovar modeli, saqlash va eksport | `products/domain`, `products/data`, `presentation/RizoViewModel.kt` | `domain` tovar modeli va repository/eksport shartnomalarini belgilaydi. `data` `products.json`ni atomik yozadi va XLSX yaratadi. `presentation` tahrirlash, yuklash va saqlash holatini boshqaradi. |
+| Ovoz yozish va matnga aylantirish | `AudioCapture.kt`, `RizoData.kt`, `presentation/RizoViewModel.kt` | Ovozga tegishli shartnoma `domain`da. Android yozgichi, HTTP so‘rovlari, qayta urinish va tashqi javobni o‘girish `data` yoki platforma qatlamida. |
+| Ekran, ruxsatlar va holat | `MainActivity.kt`, `presentation/RizoViewModel.kt`, `RizoScreen.kt`, `InventoryAppBar.kt`, `VoiceInterface.kt`, `ui/theme` | `presentation` holat va ekranlarni saqlaydi. Android ruxsatlari Activity yoki ekranning Android kirish nuqtasida boshqariladi. |
 | VoiceLab bilan ulanish | `server/server.mjs`, `windows/RizoServer.cs` | Node server API kaliti va tashqi so‘rovlarni boshqaradi. Windows ilovasi lokal serverni ishga tushiradi va uning holatini ko‘rsatadi. |
 
-Hozir ViewModel `ProductStore`, `TranscriptionClient` va `AudioCapture`ni bevosita yaratadi. Birinchi arxitektura refaktorida repository shartnomalari va konstruktor orqali bog‘lashni kerakli oqimdan boshlaymiz. Hilt kabi DI vositasi alohida ehtiyoj bo‘lsa baholanadi. Paketlarga ajratishda mavjud `products.json` sxemasi, tovar identifikatorlari, o‘zbekcha yozuvni tozalash va Excel natijasi regressiya testlari bilan tekshiriladi.
+Tovarlar uchun `RizoApplication` bitta repository yaratadi. Activity factory orqali repository va eksport xizmatini ViewModel’ga beradi. Birga kelgan saqlash amallari bitta repository ichida navbat bilan bajariladi. Avvalgi `products.json` fayli, tovar identifikatorlari va qatorlar tartibi saqlanadi. VoiceLab va mikrofon oqimi hozircha `TranscriptionClient` va `AudioCapture` orqali boshqariladi. Hilt kabi DI vositasi alohida ehtiyoj bo‘lsa baholanadi.
 
 ## GitHub va sinovlar
 
@@ -26,3 +26,4 @@ Hozir ViewModel `ProductStore`, `TranscriptionClient` va `AudioCapture`ni bevosi
 - Serverning 5 ta avtomatik testi 2026-12-09 kuni o‘tdi.
 - Debug APK yig‘ildi va Android’ning 7 ta unit testi 2026-12-09 kuni ishchi nusxada o‘tdi.
 - Release APK va AAB yig‘ildi. `:app:lintRelease` 2026-12-09 kuni ishchi nusxada muvaffaqiyatli yakunlandi.
+- Tovarlar qatlamlarga ajratilgach, Samsung’da avvalgi `products.json` o‘zgarishsiz ochildi. Qurilmadagi uchta repository testi eski formatdagi qatorlarni o‘qish va qayta saqlashni, parallel qo‘shishlarni hamda noto‘g‘ri JSONni saqlab qolishni tekshirdi. Excel unit testi tovar kodlari, belgilar va qatorlar tartibini tekshirdi.

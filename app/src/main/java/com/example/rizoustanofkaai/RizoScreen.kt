@@ -53,6 +53,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.rizoustanofkaai.presentation.ProductDraft
+import com.example.rizoustanofkaai.presentation.RizoViewModel
 
 @Composable
 internal fun RizoScreen(model: RizoViewModel, onMicrophone: () -> Boolean, onExport: () -> Unit) {
@@ -232,7 +234,7 @@ private fun EmptyList() {
 
 @Composable
 private fun ProductEditor(draft: ProductDraft, busy: Boolean, notice: Int?, model: RizoViewModel) {
-    val valid = draft.text.isNotBlank() && draft.text.trim().length <= 500
+    val valid = draft.nameToSave != null
     val title = when {
         draft.fromVoice -> R.string.review_title
         draft.productId != null -> R.string.edit_title
@@ -249,8 +251,8 @@ private fun ProductEditor(draft: ProductDraft, busy: Boolean, notice: Int?, mode
                     label = { Text(stringResource(R.string.product_name)) },
                     placeholder = { Text(stringResource(R.string.product_example)) },
                     enabled = !busy,
-                    isError = draft.text.trim().length > 500,
-                    supportingText = if (draft.text.trim().length > 500) {
+                    isError = draft.nameTooLong,
+                    supportingText = if (draft.nameTooLong) {
                         { Text(stringResource(R.string.product_too_long)) }
                     } else null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

@@ -1,5 +1,9 @@
 package com.example.rizoustanofkaai
 
+import com.example.rizoustanofkaai.products.data.ExcelExport
+import com.example.rizoustanofkaai.products.domain.Product
+import com.example.rizoustanofkaai.products.domain.ProductExporter
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -8,10 +12,12 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class ExcelExportTest {
     @Test
-    fun productCodesAndSymbolsAreWrittenAsText() {
+    fun productCodesAndSymbolsAreWrittenAsText() = runBlocking {
         val names = listOf("Nasos 200-2", "0021", "O‘zbek & <Z>", "=1+1")
+        val products = names.mapIndexed { index, name -> Product("product-$index", name) }
         val buffer = ByteArrayOutputStream()
-        ExcelExport.write(buffer, names)
+        val exporter: ProductExporter = ExcelExport
+        exporter.export(products) { buffer }
         val entryContents = ZipInputStream(buffer.toByteArray().inputStream()).use { archive ->
             buildMap {
                 while (true) {

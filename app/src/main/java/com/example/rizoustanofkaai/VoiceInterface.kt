@@ -71,6 +71,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.rizoustanofkaai.presentation.CapturePhase
+import com.example.rizoustanofkaai.presentation.RizoState
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.sin
