@@ -1,7 +1,5 @@
 package com.example.rizoustanofkaai
 
-import android.content.Context
-import android.util.AtomicFile
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -10,15 +8,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-
-internal data class Product(val id: String, val name: String)
 
 private val sentencePeriods = Regex("""(?<![\p{L}\p{Nd}])\.|\.(?![\p{L}\p{Nd}])""")
 private val nonDecimalCommas = Regex("""(?<!\p{Nd}),|,(?!\p{Nd})""")
@@ -29,38 +23,6 @@ internal fun cleanVoiceProductName(text: String): String = text
     .replace(nonDecimalCommas, " ")
     .replace(whitespace, " ")
     .trim()
-
-internal class ProductStore(context: Context) {
-    private val file = AtomicFile(File(context.filesDir, "products.json"))
-
-    fun read(): List<Product> {
-        val bytes = try {
-            file.readFully()
-        } catch (_: FileNotFoundException) {
-            return emptyList()
-        }
-        val rows = JSONArray(bytes.toString(Charsets.UTF_8))
-        return List(rows.length()) { index ->
-            val row = rows.getJSONObject(index)
-            Product(row.getString("id"), row.getString("name"))
-        }
-    }
-
-    fun write(products: List<Product>) {
-        val rows = JSONArray()
-        products.forEach { product ->
-            rows.put(JSONObject().put("id", product.id).put("name", product.name))
-        }
-        val stream = file.startWrite()
-        try {
-            stream.write(rows.toString().toByteArray(Charsets.UTF_8))
-            file.finishWrite(stream)
-        } catch (error: IOException) {
-            file.failWrite(stream)
-            throw error
-        }
-    }
-}
 
 internal class TranscriptionError(
     val messageRes: Int,

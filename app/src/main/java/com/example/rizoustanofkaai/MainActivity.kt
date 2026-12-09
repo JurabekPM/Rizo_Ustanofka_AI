@@ -10,13 +10,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.rizoustanofkaai.presentation.RizoViewModel
+import com.example.rizoustanofkaai.products.data.ExcelExport
 import com.example.rizoustanofkaai.ui.theme.RizoUstanofkaAITheme
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-    private val model: RizoViewModel by viewModels()
+    private val model: RizoViewModel by viewModels {
+        val app = application as RizoApplication
+        viewModelFactory { initializer { RizoViewModel(app, app.products, app.productExporter) } }
+    }
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) model.permissionDenied()
     }
@@ -24,7 +32,12 @@ class MainActivity : ComponentActivity() {
         if (granted) requestMicrophoneIfNeeded() else model.localNetworkDenied()
     }
     private val document = registerForActivityResult(ActivityResultContracts.CreateDocument(ExcelExport.MimeType)) { uri ->
-        uri?.let(model::export)
+        if (uri != null) {
+            val resolver = application.contentResolver
+            model.export {
+                resolver.openOutputStream(uri, "wt") ?: throw IOException("Couldn't open document")
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -1,7 +1,6 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.presentation
 
 import android.app.Application
-import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -9,14 +8,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.rizoustanofkaai.AudioCapture
+import com.example.rizoustanofkaai.BuildConfig
+import com.example.rizoustanofkaai.R
+import com.example.rizoustanofkaai.TranscriptionClient
+import com.example.rizoustanofkaai.TranscriptionError
+import com.example.rizoustanofkaai.products.domain.Product
+import com.example.rizoustanofkaai.products.domain.ProductExporter
+import com.example.rizoustanofkaai.products.domain.ProductRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.util.UUID
 
 internal enum class CapturePhase { Ready, Recording, Transcribing, Retry }
@@ -25,7 +31,10 @@ internal data class ProductDraft(
     val text: String,
     val productId: String? = null,
     val fromVoice: Boolean = false,
-)
+) {
+    val nameToSave: String? get() = Product.nameForSaving(text)
+    val nameTooLong: Boolean get() = text.trim().length > Product.MaxNameLength
+}
 
 internal data class RizoState(
     val products: List<Product> = emptyList(),
@@ -41,10 +50,13 @@ internal data class RizoState(
     val canStart: Boolean get() = available && draft == null && capture == CapturePhase.Ready
 }
 
-internal class RizoViewModel(private val app: Application) : AndroidViewModel(app) {
+internal class RizoViewModel(
+    app: Application,
+    private val products: ProductRepository,
+    private val productExporter: ProductExporter,
+) : AndroidViewModel(app) {
     private class Recording(val file: File, val requestId: String, var jobId: String? = null)
 
-    private val store = ProductStore(app)
     private val recorder = AudioCapture(app)
     private val client = TranscriptionClient(BuildConfig.RIZO_API_BASE_URL)
     private var pending: Recording? = null
@@ -64,7 +76,7 @@ internal class RizoViewModel(private val app: Application) : AndroidViewModel(ap
         state = state.copy(loading = true, loadFailed = false, notice = null)
         viewModelScope.launch {
             try {
-                val rows = withContext(Dispatchers.IO) { store.read() }
+                val rows = products.load()
                 state = state.copy(products = rows, loading = false)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -187,44 +199,34 @@ internal class RizoViewModel(private val app: Application) : AndroidViewModel(ap
 
     fun saveDraft() {
         val draft = state.draft ?: return
-        val name = draft.text.trim()
-        if (!state.available || name.isEmpty() || name.length > 500) return
-        val products = if (draft.productId == null) {
-            state.products + Product(UUID.randomUUID().toString(), name)
-        } else {
-            state.products.map { if (it.id == draft.productId) it.copy(name = name) else it }
-        }
-        writeProducts(products)
+        val name = draft.nameToSave ?: return
+        if (state.available) writeProducts { products.save(draft.productId, name) }
     }
 
     fun removeProduct() {
         val id = state.draft?.productId ?: return
-        if (state.available) writeProducts(state.products.filterNot { it.id == id })
+        if (state.available) writeProducts { products.remove(id) }
     }
 
-    private fun writeProducts(products: List<Product>) {
+    private fun writeProducts(save: suspend () -> List<Product>) {
         state = state.copy(writing = true, notice = null)
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { store.write(products) }
-                state = state.copy(products = products, draft = null, writing = false)
+                val saved = save()
+                state = state.copy(products = saved, draft = null, writing = false)
             } catch (_: IOException) {
                 state = state.copy(writing = false, notice = R.string.save_error)
             }
         }
     }
 
-    fun export(uri: Uri) {
-        val names = state.products.map { it.name }
-        if (names.isEmpty() || !state.available) return
+    fun export(openDestination: () -> OutputStream) {
+        val rows = state.products
+        if (rows.isEmpty() || !state.available) return
         state = state.copy(writing = true, notice = null)
         viewModelScope.launch {
             val result = try {
-                withContext(Dispatchers.IO) {
-                    val stream = app.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IOException("Couldn't open document")
-                    ExcelExport.write(stream, names)
-                }
+                productExporter.export(rows, openDestination)
                 R.string.export_success
             } catch (_: IOException) {
                 R.string.export_error
