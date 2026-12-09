@@ -1,4 +1,4 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.presentation.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +53,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.rizoustanofkaai.R
 import com.example.rizoustanofkaai.presentation.ProductDraft
 import com.example.rizoustanofkaai.presentation.RizoViewModel
 

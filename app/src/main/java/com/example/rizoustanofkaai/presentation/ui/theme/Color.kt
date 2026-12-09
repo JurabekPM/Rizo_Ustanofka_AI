@@ -1,4 +1,4 @@
-package com.example.rizoustanofkaai.ui.theme
+package com.example.rizoustanofkaai.presentation.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

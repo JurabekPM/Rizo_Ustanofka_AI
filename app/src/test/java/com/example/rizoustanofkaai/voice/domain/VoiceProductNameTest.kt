@@ -1,4 +1,4 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.voice.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

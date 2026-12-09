@@ -1,4 +1,4 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.presentation.ui
 
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.example.rizoustanofkaai.R
 import kotlin.math.ceil
 
 @Composable

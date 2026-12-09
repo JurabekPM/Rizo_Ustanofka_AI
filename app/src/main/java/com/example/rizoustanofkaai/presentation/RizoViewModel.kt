@@ -1,29 +1,28 @@
 package com.example.rizoustanofkaai.presentation
 
-import android.app.Application
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.rizoustanofkaai.AudioCapture
-import com.example.rizoustanofkaai.BuildConfig
 import com.example.rizoustanofkaai.R
-import com.example.rizoustanofkaai.TranscriptionClient
-import com.example.rizoustanofkaai.TranscriptionError
 import com.example.rizoustanofkaai.products.domain.Product
 import com.example.rizoustanofkaai.products.domain.ProductExporter
 import com.example.rizoustanofkaai.products.domain.ProductRepository
+import com.example.rizoustanofkaai.voice.domain.MaximumRecordingMillis
+import com.example.rizoustanofkaai.voice.domain.PendingTranscription
+import com.example.rizoustanofkaai.voice.domain.TranscribeRecording
+import com.example.rizoustanofkaai.voice.domain.TranscriptionException
+import com.example.rizoustanofkaai.voice.domain.TranscriptionFailure
+import com.example.rizoustanofkaai.voice.domain.VoiceRecorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 import java.io.IOException
 import java.io.OutputStream
-import java.util.UUID
+import kotlin.time.TimeSource
 
 internal enum class CapturePhase { Ready, Recording, Transcribing, Retry }
 
@@ -51,15 +50,12 @@ internal data class RizoState(
 }
 
 internal class RizoViewModel(
-    app: Application,
     private val products: ProductRepository,
     private val productExporter: ProductExporter,
-) : AndroidViewModel(app) {
-    private class Recording(val file: File, val requestId: String, var jobId: String? = null)
-
-    private val recorder = AudioCapture(app)
-    private val client = TranscriptionClient(BuildConfig.RIZO_API_BASE_URL)
-    private var pending: Recording? = null
+    private val recorder: VoiceRecorder,
+    private val transcribeRecording: TranscribeRecording,
+) : ViewModel() {
+    private var pending: PendingTranscription? = null
     private var timer: Job? = null
 
     var state by mutableStateOf(RizoState())
@@ -98,11 +94,12 @@ internal class RizoViewModel(
         return try {
             recorder.start()
             state = state.copy(capture = CapturePhase.Recording, seconds = 0, notice = null)
-            val startedAt = SystemClock.elapsedRealtime()
+            val startedAt = TimeSource.Monotonic.markNow()
             timer = viewModelScope.launch {
                 while (true) {
-                    val seconds = ((SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()
-                    if (seconds >= 15) break
+                    val elapsed = startedAt.elapsedNow()
+                    if (elapsed.inWholeMilliseconds >= MaximumRecordingMillis) break
+                    val seconds = elapsed.inWholeSeconds.toInt()
                     if (seconds != state.seconds) state = state.copy(seconds = seconds)
                     microphoneLevel = 0.55f * microphoneLevel + 0.45f * recorder.level()
                     delay(66)
@@ -120,17 +117,17 @@ internal class RizoViewModel(
         if (state.capture != CapturePhase.Recording) return
         timer?.cancel()
         microphoneLevel = 0f
-        if (!recorder.hasUsableDuration()) {
-            recorder.close()
-            state = state.copy(capture = CapturePhase.Ready, notice = R.string.hold_to_record_hint)
-            return
-        }
-        pending = try {
-            Recording(recorder.finish(), UUID.randomUUID().toString())
+        val audio = try {
+            recorder.finish()
         } catch (_: Exception) {
             state = state.copy(capture = CapturePhase.Ready, notice = R.string.record_again_error)
             return
         }
+        if (audio == null) {
+            state = state.copy(capture = CapturePhase.Ready, notice = R.string.hold_to_record_hint)
+            return
+        }
+        pending = PendingTranscription(audio)
         transcribe()
     }
 
@@ -157,26 +154,15 @@ internal class RizoViewModel(
         state = state.copy(capture = CapturePhase.Transcribing, notice = null)
         viewModelScope.launch {
             try {
-                val id = recording.jobId ?: client.submit(recording.file, recording.requestId).also {
-                    recording.jobId = it
-                }
-                val deadline = SystemClock.elapsedRealtime() + 30_000
-                delay(1000)
-                while (SystemClock.elapsedRealtime() < deadline) {
-                    val result = client.status(id)
-                    result.text?.let { text ->
-                        clearRecording()
-                        state = state.copy(capture = CapturePhase.Ready, draft = ProductDraft(text, fromVoice = true))
-                        return@launch
-                    }
-                    delay(result.delayMs)
-                }
-                throw TranscriptionError(R.string.transcription_timeout, true)
-            } catch (error: TranscriptionError) {
-                if (!error.canRetry) clearRecording()
+                val text = transcribeRecording(recording)
+                clearRecording()
+                state = state.copy(capture = CapturePhase.Ready, draft = ProductDraft(text, fromVoice = true))
+            } catch (error: TranscriptionException) {
+                val failure = error.failure
+                if (!failure.canRetry) clearRecording()
                 state = state.copy(
-                    capture = if (error.canRetry) CapturePhase.Retry else CapturePhase.Ready,
-                    notice = error.messageRes,
+                    capture = if (failure.canRetry) CapturePhase.Retry else CapturePhase.Ready,
+                    notice = failure.messageRes,
                 )
             }
         }
@@ -238,7 +224,7 @@ internal class RizoViewModel(
     }
 
     private fun clearRecording() {
-        pending?.file?.delete()
+        pending?.close()
         pending = null
     }
 
@@ -247,3 +233,17 @@ internal class RizoViewModel(
         clearRecording()
     }
 }
+
+private val TranscriptionFailure.messageRes: Int
+    get() = when (this) {
+        TranscriptionFailure.Connection -> R.string.connection_error
+        TranscriptionFailure.Configuration -> R.string.provider_setup
+        TranscriptionFailure.Credits -> R.string.provider_credits
+        TranscriptionFailure.Busy -> R.string.provider_busy
+        TranscriptionFailure.ServiceUnavailable -> R.string.server_unavailable
+        TranscriptionFailure.UnreadableResponse -> R.string.server_response_error
+        TranscriptionFailure.DeviceNotAllowed -> R.string.lan_device_not_allowed
+        TranscriptionFailure.Timeout -> R.string.transcription_timeout
+        TranscriptionFailure.NoSpeech -> R.string.speech_not_found
+        TranscriptionFailure.RecordingRequired -> R.string.record_again_error
+    }
