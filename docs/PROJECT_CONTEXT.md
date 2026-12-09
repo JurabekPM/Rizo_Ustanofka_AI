@@ -27,3 +27,4 @@ Tovarlar uchun `RizoApplication` bitta repository yaratadi. Activity factory orq
 - Debug APK yig‘ildi va Android’ning 7 ta unit testi 2026-12-09 kuni ishchi nusxada o‘tdi.
 - Release APK va AAB yig‘ildi. `:app:lintRelease` 2026-12-09 kuni ishchi nusxada muvaffaqiyatli yakunlandi.
 - Tovarlar qatlamlarga ajratilgach, Samsung’da avvalgi `products.json` o‘zgarishsiz ochildi. Qurilmadagi uchta repository testi eski formatdagi qatorlarni o‘qish va qayta saqlashni, parallel qo‘shishlarni hamda noto‘g‘ri JSONni saqlab qolishni tekshirdi. Excel unit testi tovar kodlari, belgilar va qatorlar tartibini tekshirdi.
+- Samsung’dagi **Excelga** amali orqali yaratilgan XLSX fayli saqlangan ro‘yxat bilan qator va tartib bo‘yicha solishtirildi. Barcha nomlar mos keldi va eksportdan keyin `products.json` o‘zgarishsiz qoldi. Debug APK, 7 ta Android unit testi va release lint ham o‘tdi.
