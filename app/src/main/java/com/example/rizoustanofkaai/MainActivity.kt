@@ -1,0 +1,66 @@
+package com.example.rizoustanofkaai
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
+import com.example.rizoustanofkaai.ui.theme.RizoUstanofkaAITheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    private val model: RizoViewModel by viewModels()
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) model.permissionDenied()
+    }
+    private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) requestMicrophoneIfNeeded() else model.localNetworkDenied()
+    }
+    private val document = registerForActivityResult(ActivityResultContracts.CreateDocument(ExcelExport.MimeType)) { uri ->
+        uri?.let(model::export)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            RizoUstanofkaAITheme {
+                RizoScreen(model, onMicrophone = ::record, onExport = ::export)
+            }
+        }
+    }
+    private fun record(): Boolean {
+        if (BuildConfig.RIZO_USE_LOCAL_NETWORK && Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+        ) {
+            localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            return false
+        }
+        return requestMicrophoneIfNeeded() && model.startRecording()
+    }
+
+    private fun requestMicrophoneIfNeeded(): Boolean {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            return true
+        }
+        microphone.launch(Manifest.permission.RECORD_AUDIO)
+        return false
+    }
+
+    private fun export() {
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+        document.launch("rizo-tovarlar-$date.xlsx")
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) model.pauseRecording()
+        super.onStop()
+    }
+}
