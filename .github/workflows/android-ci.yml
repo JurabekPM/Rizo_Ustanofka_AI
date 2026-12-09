@@ -23,8 +23,11 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Install the SDK platform used by the project
-        run: sdkmanager --install 'platforms;android-37.1'
+      - name: Set up Android SDK and build tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-37.1 build-tools;36.1.0
+          log-accepted-android-sdk-licenses: false
       - name: Build and verify Android
         run: >-
           bash ./gradlew --console=plain
