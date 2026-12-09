@@ -21,7 +21,8 @@ Hozir ViewModel `ProductStore`, `TranscriptionClient` va `AudioCapture`ni bevosi
 
 - Kelishilgan tartib `origin/master` → `codex/…` branch → draft PR → GitHub’dagi merge → Studio’dagi `master`ni fast-forward yangilash. Kundalik qoidalar [AGENTS.md](../AGENTS.md)da.
 - Rizo’ning asosiy repozitoriysi — [JurabekPM/Rizo_Ustanofka_AI](https://github.com/JurabekPM/Rizo_Ustanofka_AI). Dastlabki tekshiruvda Studio nusxasida Git metadata yo‘q edi.
-- [Rizo CI](../.github/workflows/android-ci.yml) `master`ga PR va push kelganda debug APK, release APK, release bundle, Android unit test va release lintni hamda server testlarini bajarishga tayyorlangan. GitHub’dagi birinchi CI natijasi Rizo repozitoriysi ulangandan keyin olinadi.
+- [Rizo CI](../.github/workflows/android-ci.yml) `master`ga PR va push kelganda debug APK, release APK, release bundle, Android unit test va release lintni hamda server testlarini bajaradi. GitHub runner’da loyiha talab qiladigan Android SDK 37.1 va build vositalari alohida o‘rnatiladi.
 - Samsung’da 2026-12-09 kuni ro‘yxatni surish, ixcham shaffof AppBar, kichrayadigan yumaloq vizual va pastki ovoz kapsulasi tekshirildi. Ovozdan chiqqan matn tahrirlash oynasida ko‘rildi. APK yangilangandan keyin saqlangan tovarlar ro‘yxati tekshirildi.
 - Serverning 5 ta avtomatik testi 2026-12-09 kuni o‘tdi.
 - Debug APK yig‘ildi va Android’ning 7 ta unit testi 2026-12-09 kuni ishchi nusxada o‘tdi.
+- Release APK va AAB yig‘ildi. `:app:lintRelease` 2026-12-09 kuni ishchi nusxada muvaffaqiyatli yakunlandi.
