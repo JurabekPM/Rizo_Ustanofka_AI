@@ -11,11 +11,13 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 | Vazifa | Hozirgi fayllar | Keyingi o‘zgarishlar uchun joy |
 |---|---|---|
 | Tovar modeli, saqlash va eksport | `products/domain`, `products/data`, `presentation/RizoViewModel.kt` | `domain` tovar modeli va repository/eksport shartnomalarini belgilaydi. `data` `products.json`ni atomik yozadi va XLSX yaratadi. `presentation` tahrirlash, yuklash va saqlash holatini boshqaradi. |
-| Ovoz yozish va matnga aylantirish | `AudioCapture.kt`, `RizoData.kt`, `presentation/RizoViewModel.kt` | Ovozga tegishli shartnoma `domain`da. Android yozgichi, HTTP so‘rovlari, qayta urinish va tashqi javobni o‘girish `data` yoki platforma qatlamida. |
-| Ekran, ruxsatlar va holat | `MainActivity.kt`, `presentation/RizoViewModel.kt`, `RizoScreen.kt`, `InventoryAppBar.kt`, `VoiceInterface.kt`, `ui/theme` | `presentation` holat va ekranlarni saqlaydi. Android ruxsatlari Activity yoki ekranning Android kirish nuqtasida boshqariladi. |
+| Ovoz yozish va matnga aylantirish | `voice/domain`, `voice/data`, `presentation/RizoViewModel.kt` | `domain` yozuv va transkripsiya shartnomalarini, davom ettirish va matnni tozalash qoidalarini belgilaydi. `data` MediaRecorder, HTTP javobi va vaqtinchalik xatodagi avtomatik qayta urinishni boshqaradi. |
+| Ekran, ruxsatlar va holat | `presentation`, `presentation/ui`, `presentation/ui/theme`, `MainActivity.kt` | ViewModel ekran holati va xabarlarni boshqaradi. Android kirish nuqtasi ruxsatlar, fayl tanlagichi va ViewModel bog‘liqliklarini ulaydi. |
 | VoiceLab bilan ulanish | `server/server.mjs`, `windows/RizoServer.cs` | Node server API kaliti va tashqi so‘rovlarni boshqaradi. Windows ilovasi lokal serverni ishga tushiradi va uning holatini ko‘rsatadi. |
 
-Tovarlar uchun `RizoApplication` bitta repository yaratadi. Activity factory orqali repository va eksport xizmatini ViewModel’ga beradi. Birga kelgan saqlash amallari bitta repository ichida navbat bilan bajariladi. Avvalgi `products.json` fayli, tovar identifikatorlari va qatorlar tartibi saqlanadi. VoiceLab va mikrofon oqimi hozircha `TranscriptionClient` va `AudioCapture` orqali boshqariladi. Hilt kabi DI vositasi alohida ehtiyoj bo‘lsa baholanadi.
+`RizoApplication` Android platformasiga bog‘liq implementatsiyalarni ulaydi. Activity factory orqali tovar repository’si, eksport xizmati, ovoz yozgichi va transkripsiya amalini ViewModel’ga beradi. Birga kelgan saqlash amallari bitta repository ichida navbat bilan bajariladi. Avvalgi `products.json` fayli, tovar identifikatorlari va qatorlar tartibi saqlanadi.
+
+Ovoz muvaffaqiyatli yuborilgach, Rizo Server bergan transkripsiya ID’si joriy yozuv bilan saqlanadi. Natija olish uzilib qolsa, **Qayta yuborish** shu ID bo‘yicha davom etadi. Yuborishning o‘zi uzilsa, avvalgi audio va so‘rov identifikatori bilan qayta yuboriladi. Xato turlari `domain`da qiymat sifatida belgilanadi, ularning o‘zbekcha yozuvlari `presentation`da tanlanadi.
 
 ## GitHub va sinovlar
 
@@ -28,3 +30,5 @@ Tovarlar uchun `RizoApplication` bitta repository yaratadi. Activity factory orq
 - Release APK va AAB yig‘ildi. `:app:lintRelease` 2026-12-09 kuni ishchi nusxada muvaffaqiyatli yakunlandi.
 - Tovarlar qatlamlarga ajratilgach, Samsung’da avvalgi `products.json` o‘zgarishsiz ochildi. Qurilmadagi uchta repository testi eski formatdagi qatorlarni o‘qish va qayta saqlashni, parallel qo‘shishlarni hamda noto‘g‘ri JSONni saqlab qolishni tekshirdi. Excel unit testi tovar kodlari, belgilar va qatorlar tartibini tekshirdi.
 - Samsung’dagi **Excelga** amali orqali yaratilgan XLSX fayli saqlangan ro‘yxat bilan qator va tartib bo‘yicha solishtirildi. Barcha nomlar mos keldi va eksportdan keyin `products.json` o‘zgarishsiz qoldi. Debug APK, 7 ta Android unit testi va release lint ham o‘tdi.
+- Ovoz oqimi qatlamlarga ajratilgach, Samsung’da kapsulani bosib turib olingan bitta sinov yozuvi VoiceLab’ga yuborildi. Sinovda holat so‘roviga ikki marta vaqtinchalik xato berildi. Qayta urinish ayni transkripsiya ID’sidan haqiqiy matnni oldi va audio qayta yuklanmadi. Sinov qatori qo‘shilganda avvalgi tovarlar o‘zgarishsiz qoldi. Sinovdan so‘ng telefonning Wi‑Fi buildi va serverga ulanishi tekshirildi.
+- Ovoz refaktori uchun 10 ta Android unit testi, debug build, release lint va 5 ta server testi o‘tdi. Birlik testlari muvaffaqiyatsiz yuklashda o‘sha so‘rov identifikatoridan, holat xatosi yoki vaqt tugaganda o‘sha transkripsiya ID’sidan foydalanishni tekshiradi.

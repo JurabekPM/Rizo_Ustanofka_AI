@@ -1,5 +1,7 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.voice.data
 
+import com.example.rizoustanofkaai.voice.domain.TranscriptionException
+import com.example.rizoustanofkaai.voice.domain.TranscriptionFailure
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -12,7 +14,7 @@ class TranscriptionRetryTest {
         val requests = mutableListOf<String>()
         val result = retryTemporaryTranscription {
             requests += requestId
-            if (requests.size == 1) throw TranscriptionError(R.string.server_response_error, true, 0L)
+            if (requests.size == 1) throw TranscriptionException(TranscriptionFailure.UnreadableResponse, 0L)
             "Nasos 200-2"
         }
         assertEquals("Nasos 200-2", result)
@@ -22,7 +24,7 @@ class TranscriptionRetryTest {
     @Test
     fun reportsPersistentErrorsAfterOneRetry() = runBlocking {
         var attempts = 0
-        val error = TranscriptionError(R.string.server_response_error, true, 0L)
+        val error = TranscriptionException(TranscriptionFailure.UnreadableResponse, 0L)
         val result = runCatching {
             retryTemporaryTranscription {
                 attempts++
@@ -36,7 +38,7 @@ class TranscriptionRetryTest {
     @Test
     fun skipsAutomaticRetryForPersistentConfigurationErrors() = runBlocking {
         var attempts = 0
-        val error = TranscriptionError(R.string.provider_setup, true)
+        val error = TranscriptionException(TranscriptionFailure.Configuration)
         val result = runCatching {
             retryTemporaryTranscription {
                 attempts++

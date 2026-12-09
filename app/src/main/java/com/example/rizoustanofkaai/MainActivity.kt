@@ -13,17 +13,23 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.rizoustanofkaai.presentation.RizoViewModel
-import com.example.rizoustanofkaai.products.data.ExcelExport
-import com.example.rizoustanofkaai.ui.theme.RizoUstanofkaAITheme
+import com.example.rizoustanofkaai.presentation.ui.RizoScreen
+import com.example.rizoustanofkaai.presentation.ui.theme.RizoUstanofkaAITheme
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private const val ExcelMimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 class MainActivity : ComponentActivity() {
     private val model: RizoViewModel by viewModels {
         val app = application as RizoApplication
-        viewModelFactory { initializer { RizoViewModel(app, app.products, app.productExporter) } }
+        viewModelFactory {
+            initializer {
+                RizoViewModel(app.products, app.productExporter, app.voiceRecorder(), app.transcribeRecording)
+            }
+        }
     }
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) model.permissionDenied()
@@ -31,7 +37,7 @@ class MainActivity : ComponentActivity() {
     private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) requestMicrophoneIfNeeded() else model.localNetworkDenied()
     }
-    private val document = registerForActivityResult(ActivityResultContracts.CreateDocument(ExcelExport.MimeType)) { uri ->
+    private val document = registerForActivityResult(ActivityResultContracts.CreateDocument(ExcelMimeType)) { uri ->
         if (uri != null) {
             val resolver = application.contentResolver
             model.export {

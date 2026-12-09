@@ -1,4 +1,4 @@
-package com.example.rizoustanofkaai.ui.theme
+package com.example.rizoustanofkaai.presentation.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

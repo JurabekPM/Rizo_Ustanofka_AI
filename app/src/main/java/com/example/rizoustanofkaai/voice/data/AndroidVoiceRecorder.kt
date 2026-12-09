@@ -1,20 +1,23 @@
-package com.example.rizoustanofkaai
+package com.example.rizoustanofkaai.voice.data
 
 import android.content.Context
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
+import com.example.rizoustanofkaai.voice.domain.MinimumRecordingMillis
+import com.example.rizoustanofkaai.voice.domain.RecordedAudio
+import com.example.rizoustanofkaai.voice.domain.VoiceRecorder
 import java.io.File
 import java.io.IOException
 import kotlin.math.sqrt
 
-internal class AudioCapture(private val context: Context) {
+internal class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
     private var recorder: MediaRecorder? = null
     private var output: File? = null
     private var startedAt = 0L
 
     @Suppress("DEPRECATION")
-    fun start() {
+    override fun start() {
         val directory = File(context.cacheDir, "rizo-audio").apply { mkdirs() }
         val file = File.createTempFile("rizo-", ".m4a", directory)
         output = file
@@ -41,9 +44,7 @@ internal class AudioCapture(private val context: Context) {
         }
     }
 
-    fun hasUsableDuration(): Boolean = SystemClock.elapsedRealtime() - startedAt >= MinimumDurationMs
-
-    fun level(): Float {
+    override fun level(): Float {
         val peak = try {
             recorder?.maxAmplitude ?: 0
         } catch (_: IllegalStateException) {
@@ -52,20 +53,20 @@ internal class AudioCapture(private val context: Context) {
         return (sqrt((peak / 32767f).coerceIn(0f, 1f)) * 1.5f).coerceAtMost(1f)
     }
 
-    fun finish(): File {
+    override fun finish(): RecordedAudio? {
         val file = checkNotNull(output)
         try {
-            if (!hasUsableDuration()) throw IOException("Recording too short")
+            if (SystemClock.elapsedRealtime() - startedAt < MinimumRecordingMillis) return null
             checkNotNull(recorder).stop()
             if (file.length() == 0L) throw IOException("Recording is empty")
             output = null
-            return file
+            return FileRecordedAudio(file)
         } finally {
             close()
         }
     }
 
-    fun close() {
+    override fun close() {
         try {
             recorder?.release()
         } finally {
@@ -75,7 +76,13 @@ internal class AudioCapture(private val context: Context) {
         }
     }
 
-    private companion object {
-        const val MinimumDurationMs = 650L
+    private class FileRecordedAudio(private val file: File) : RecordedAudio {
+        override val length: Long = file.length()
+
+        override fun openStream() = file.inputStream()
+
+        override fun close() {
+            file.delete()
+        }
     }
 }

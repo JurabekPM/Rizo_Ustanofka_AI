@@ -11,8 +11,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 internal object ExcelExport : ProductExporter {
-    const val MimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
     private const val SheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     private const val PackageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships"
     private const val OfficeRelationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
