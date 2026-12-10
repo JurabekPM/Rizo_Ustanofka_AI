@@ -43,4 +43,22 @@
     <string name="save_error">O‘zgarish saqlanmadi. Qayta urinib ko‘ring.</string>
     <string name="export_error">Excel fayli saqlanmadi. Qayta urinib ko‘ring.</string>
     <string name="export_success">Excel fayli saqlandi.</string>
+
+    <string name="installations">Ustanovkalar</string>
+    <string name="new_installation">Yangi ustanovka</string>
+    <string name="legacy_installation">Oldingi ro‘yxat</string>
+    <string name="no_installations">Ustanovkalar hozircha yo‘q</string>
+    <string name="shop_name">Do‘kon nomi</string>
+    <string name="create_installation">Ochish</string>
+    <string name="installation_details">%1$s · %2$s</string>
+    <string name="back_to_installations">Ustanovkalar ro‘yxatiga qaytish</string>
+    <string name="server_settings">Server sozlamalari</string>
+    <string name="server_address">Server manzili</string>
+    <string name="server_lan_example">http://192.168.1.10:8788</string>
+    <string name="server_https_example">https://server.example</string>
+    <string name="server_address_debug_hint">Mahalliy IP manzil yoki HTTPS manzilini kiriting.</string>
+    <string name="server_address_https_hint">Serverning HTTPS manzilini kiriting.</string>
+    <string name="server_address_invalid">Server manzili noto‘g‘ri. Manzil va portni tekshiring.</string>
+    <string name="server_address_missing">Ustanovkalar ekranida server manzilini kiriting.</string>
+    <string name="shop_name_too_long">Do‘kon nomi 120 belgigacha bo‘lishi kerak.</string>
 </resources>

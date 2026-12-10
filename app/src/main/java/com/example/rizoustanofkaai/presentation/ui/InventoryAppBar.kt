@@ -7,8 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,7 +30,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,9 @@ import kotlin.math.ceil
 
 @Composable
 internal fun InventoryAppBar(
+    title: String,
+    onBack: () -> Unit,
+    canGoBack: Boolean,
     compact: Boolean,
     products: Int,
     enabled: Boolean,
@@ -104,13 +110,13 @@ internal fun InventoryAppBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 9.dp),
     ) {
-        if (!compact) {
-            Surface(shape = RoundedCornerShape(12.dp), color = colors.primaryContainer, modifier = Modifier.size(36.dp)) {
-                SignalMark(Modifier.padding(9.dp), color = colors.onPrimaryContainer)
-            }
+        IconButton(onClick = onBack, enabled = canGoBack) {
+            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back_to_installations))
         }
         Text(
-            if (compact) stringResource(R.string.product_count, products) else stringResource(R.string.app_name),
+            if (compact) stringResource(R.string.product_count, products) else title,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
             color = colors.onBackground,

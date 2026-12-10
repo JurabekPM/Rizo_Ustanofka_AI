@@ -1,13 +1,9 @@
 import java.net.URI
-import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.provider.Property
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.OutputDirectory
-import org.gradle.api.tasks.TaskAction
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 val configuredApiUrl = providers.gradleProperty("rizoApiBaseUrl").orNull?.trimEnd('/')
@@ -45,7 +41,6 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "RIZO_API_BASE_URL", "\"${configuredApiUrl.orEmpty()}\"")
-        buildConfigField("boolean", "RIZO_USE_LOCAL_NETWORK", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -59,7 +54,6 @@ android {
                 "RIZO_API_BASE_URL",
                 "\"$debugApiUrl\"",
             )
-            buildConfigField("boolean", "RIZO_USE_LOCAL_NETWORK", (lanHost != null).toString())
         }
         release {
             optimization {
@@ -78,39 +72,8 @@ android {
     }
 }
 
-abstract class RizoDebugNetworkConfig : DefaultTask() {
-    @get:Input
-    abstract val allowedHost: Property<String>
-
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
-
-    @TaskAction
-    fun generate() {
-        val extraDomain = allowedHost.get().takeIf(String::isNotEmpty)?.let { "<domain>$it</domain>" }.orEmpty()
-        val file = outputDirectory.file("xml/debug_network_security_config.xml").get().asFile
-        file.parentFile.mkdirs()
-        file.writeText(
-            """
-            <network-security-config>
-                <domain-config cleartextTrafficPermitted="true">
-                    <domain>127.0.0.1</domain>
-                    $extraDomain
-                </domain-config>
-            </network-security-config>
-            """.trimIndent()
-        )
-    }
-}
-
-androidComponents {
-    onVariants(selector().withBuildType("debug")) { variant ->
-        val config = tasks.register<RizoDebugNetworkConfig>("generateRizoDebugNetworkConfig") {
-            allowedHost.set(lanHost.orEmpty())
-            outputDirectory.set(layout.buildDirectory.dir("generated/rizoDebugNetwork"))
-        }
-        variant.sources.res?.addGeneratedSourceDirectory(config, RizoDebugNetworkConfig::outputDirectory)
-    }
+ksp {
+    arg("room.schemaLocation", file("schemas").path)
 }
 
 dependencies {
@@ -124,6 +87,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.okhttp)
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

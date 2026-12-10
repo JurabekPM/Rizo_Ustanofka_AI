@@ -168,6 +168,9 @@ internal fun RizoScreen(model: RizoViewModel, onMicrophone: () -> Boolean, onExp
                 }
             }
             InventoryAppBar(
+                title = state.installation?.name.orEmpty(),
+                onBack = model::closeInstallation,
+                canGoBack = state.canLeave,
                 compact = compact,
                 products = state.products.size,
                 enabled = state.canStart,

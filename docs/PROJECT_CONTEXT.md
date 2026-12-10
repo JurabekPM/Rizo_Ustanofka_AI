@@ -2,7 +2,7 @@
 
 ## Vazifa va amaldagi holat
 
-Rizo ustano‘vka xodimlariga do‘kondagi tovar nomlarini ovozdan kiritish, matnni tekshirish va ro‘yxatni Excelga chiqarishda yordam beradi. Ilova o‘zbek tilida. Ovoz yozish tugmasi bosib turiladi, qo‘yib yuborganda yozuv Rizo Server orqali VoiceLab’ga yuboriladi. Yozuvni qayta yuborishda mavjud vositalar bir xil so‘rov yoki ish identifikatoridan foydalanadi.
+Rizo ustano‘vka xodimlariga do‘kondagi tovar nomlarini qo‘lda yoki ovozdan kiritish, matnni tekshirish va har bir ustanovkani Excelga chiqarishda yordam beradi. Ustanovkalar telefonning Room bazasida saqlanadi. Ovoz yozishdan keyin yakuniy matn Rizo Server orqali VoiceLab’dan olinadi.
 
 Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Studio’ning mahalliy sozlamalari va ishlaydigan server konfiguratsiyasi bor. 2026-12-09 kuni tekshirilgan manba va konfiguratsiya fayllari ikki nusxada mos keldi. Rizo uchun GitHub va Studio nusxasini ulash holati quyida qayd etiladi.
 
@@ -10,7 +10,7 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 
 | Vazifa | Hozirgi fayllar | Keyingi o‘zgarishlar uchun joy |
 |---|---|---|
-| Tovar modeli, saqlash va eksport | `products/domain`, `products/data`, `presentation/RizoViewModel.kt` | `domain` tovar modeli va repository/eksport shartnomalarini belgilaydi. `data` `products.json`ni atomik yozadi va XLSX yaratadi. `presentation` tahrirlash, yuklash va saqlash holatini boshqaradi. |
+| Ustanovkalar, tovarlar va eksport | `products/domain`, `products/data`, `presentation/RizoViewModel.kt` | Room har bir ustanovka tovarlarini alohida saqlaydi. Birinchi ochilishda eski `products.json` yozuvlari «Oldingi ro‘yxat»ga ID va tartibi bilan ko‘chiriladi. XLSX faqat tanlangan ustanovkadan yoziladi. |
 | Ovoz yozish va matnga aylantirish | `voice/domain`, `voice/data`, `presentation/RizoViewModel.kt` | `domain` yozuv va transkripsiya shartnomalarini, davom ettirish va matnni tozalash qoidalarini belgilaydi. `data` MediaRecorder, HTTP javobi va vaqtinchalik xatodagi avtomatik qayta urinishni boshqaradi. |
 | Ekran, ruxsatlar va holat | `presentation`, `presentation/ui`, `presentation/ui/theme`, `MainActivity.kt` | ViewModel ekran holati va xabarlarni boshqaradi. Android kirish nuqtasi ruxsatlar, fayl tanlagichi va ViewModel bog‘liqliklarini ulaydi. |
 | Rizo Server orqali transkripsiya | `server/domain`, `server/data`, `server/presentation`, `server/server.mjs` | `domain` yuborish va natijani so‘rash amallarini belgilaydi. `data` VoiceLab’ga audio yuboradi va javobini o‘qiydi. `presentation` Android mijozining HTTP so‘rovlariga javob beradi. `server.mjs` qatlamlarni ulaydi va tinglovchilarni ishga tushiradi. |
@@ -21,6 +21,8 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 Ovoz muvaffaqiyatli yuborilgach, Rizo Server bergan transkripsiya ID’si joriy yozuv bilan saqlanadi. Natija olish uzilib qolsa, **Qayta yuborish** shu ID bo‘yicha davom etadi. Yuborishning o‘zi uzilsa, avvalgi audio va so‘rov identifikatori bilan qayta yuboriladi. Xato turlari `domain`da qiymat sifatida belgilanadi, ularning o‘zbekcha yozuvlari `presentation`da tanlanadi.
 
 Bosh ekrandagi ovoz shari ekranning o‘z fonida chiziladi. Ovozli yozuvdan tayyor natija kelgach, matn mikrofon kapsulasi ustidagi tahrirlash oynasida ochiladi. Matnning bo‘laklab paydo bo‘lishi va yog‘du Compose’da boshqariladi. Tahrirlash va saqlash uchun to‘liq natija ishlatiladi. Mikrofon kapsulasi va tahrirlash oynasi ro‘yxat ustidagi xira shisha qatlamini ulashadi.
+
+Server manzili **Server sozlamalari**dan almashtiriladi. Ovoz yozuvi va uning qayta yuborilishi bir xil serverga bog‘lanadi. Debug APK mahalliy IPv4 manzillari uchun HTTP’ga ruxsat beradi. Release APK HTTPS manzilini qabul qiladi. Server manzili tovarlar bazasidan alohida saqlanadi.
 
 ## GitHub va sinovlar
 
