@@ -21,6 +21,7 @@ import com.example.rizoustanofkaai.voice.domain.TranscribeRecording
 import com.example.rizoustanofkaai.voice.domain.TranscriptionException
 import com.example.rizoustanofkaai.voice.domain.TranscriptionFailure
 import com.example.rizoustanofkaai.voice.domain.VoiceRecorder
+import com.example.rizoustanofkaai.voice.domain.addressFromServerQr
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,6 +81,8 @@ internal class RizoViewModel(
     }
 
     val serverAddress: ServerAddress? get() = serverSettings.address
+
+    fun scannedServerAddress(code: String): String? = addressFromServerQr(code, serverSettings::parse)?.url
 
     fun saveServerAddress(input: String): Boolean {
         if (state.installation != null || !state.canLeave) return false

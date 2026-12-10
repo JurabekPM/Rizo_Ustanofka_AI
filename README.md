@@ -31,6 +31,8 @@ VoiceLab onlayn taklifida Sado ASR v2’ni ko‘rsatadi. API model versiyasini t
 
 Qayta yig‘ish uchun loyiha papkasida `.\windows\build.ps1` ni ishga tushiring.
 
+Server Wi-Fi orqali ochilganda Windows oynasida **Telefonni ulash** bo‘limida QR kod chiqadi. Telefonda **Server sozlamalari → QR kodni skanerlash** ni bosing, kamerani Windows oynasidagi kodga qarating va manzil to‘lgach **Saqlash**ni bosing.
+
 ## Bir Wi-Fi tarmog‘ida sinash
 
 Kompyuter va Samsung’ni bir mahalliy tarmoqqa ulang. `server/.env` da kompyuterning IPv4 manzilini `RIZO_LAN_HOST` ga va telefonning IPv4 manzilini `RIZO_LAN_CLIENTS` ga yozing. Bir nechta sinov telefonining manzilini vergul bilan ajrating. Rizo Server Wi-Fi sinovida `8788` portidan foydalanadi.

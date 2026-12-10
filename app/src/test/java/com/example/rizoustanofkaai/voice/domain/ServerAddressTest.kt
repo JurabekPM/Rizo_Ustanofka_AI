@@ -27,6 +27,24 @@ class ServerAddressTest {
     }
 
     @Test
+    fun scansRizoQrUsingTheSameTransportRulesAsManualEntry() {
+        fun debugAddress(input: String) = ServerAddress.parse(input, allowLocalHttp = true)
+        fun releaseAddress(input: String) = ServerAddress.parse(input, allowLocalHttp = false)
+
+        val payload = "rizo-server:http://192.168.20.118:8788"
+        assertEquals("http://192.168.20.118:8788", addressFromServerQr(payload, ::debugAddress)?.url)
+        assertNull(addressFromServerQr(payload, ::releaseAddress))
+        assertEquals(
+            "https://rizo.example",
+            addressFromServerQr("rizo-server:https://rizo.example/", ::releaseAddress)?.url,
+        )
+        assertNull(addressFromServerQr("https://rizo.example", ::debugAddress))
+        assertNull(addressFromServerQr("rizo-server:http://127.0.0.1:8787", ::debugAddress))
+        assertNull(addressFromServerQr("rizo-server:http://203.0.113.1:8788", ::debugAddress))
+        assertNull(addressFromServerQr("rizo-server:https://user:secret@rizo.example", ::debugAddress))
+    }
+
+    @Test
     fun rejectsAmbiguousAddressesAndCredentials() {
         val invalid = listOf(
             "", "rizo.example", "https://u:p@rizo.example", "https://rizo.example?key=1",

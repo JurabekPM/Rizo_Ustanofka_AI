@@ -24,6 +24,8 @@ Bosh ekrandagi ovoz shari ekranning o‘z fonida chiziladi. Ovozli yozuvdan tayy
 
 Server manzili **Server sozlamalari**dan almashtiriladi. Ovoz yozuvi va uning qayta yuborilishi bir xil serverga bog‘lanadi. Debug APK mahalliy IPv4 manzillari uchun HTTP’ga ruxsat beradi. Release APK HTTPS manzilini qabul qiladi. Server manzili tovarlar bazasidan alohida saqlanadi.
 
+Windows dasturi server holatidagi Wi-Fi manzilidan QR kod yaratadi. Android ilovasi QR’dan manzilni tanib, **Server sozlamalari** dagi maydonni to‘ldiradi. Manzil **Saqlash** bilan qo‘llanadi. QR’da VoiceLab kaliti saqlanmaydi.
+
 ## GitHub va sinovlar
 
 - Kelishilgan tartib `origin/master` → `codex/…` branch → draft PR → GitHub’dagi merge → Studio’dagi `master`ni fast-forward yangilash. Kundalik qoidalar [AGENTS.md](../AGENTS.md)da.
@@ -45,3 +47,4 @@ Server manzili **Server sozlamalari**dan almashtiriladi. Ovoz yozuvi va uning qa
 - Samsung’da bosib yozish, qo‘yib yuborish, natijani tahrirlash va Excel fayl tanlagichi tekshirildi. Ikki ovoz sinovi kompyuterdagi sinov javobi bilan bajarildi. VoiceLab aniqligi qayta o‘lchanmadi va kredit sarflanmadi. Yakuniy Wi-Fi APK o‘rnatildi va saqlangan tovarlar fayli o‘zgarishsiz qoldi.
 - 2026-12-10 kuni Samsung’ga ustanovkalar APK’si o‘rnatildi. Avvalgi 58 ta tovar «Oldingi ro‘yxat»da asl fayldagi son bilan mos chiqdi va telefon odatiy Rizo Server’ga ulana oldi.
 - Samsung’dagi ajratilgan nusxada ikki ustanovka, qo‘lda va ovoz bilan kiritish hamda server manzilini almashtirish tekshirildi. Qurilmadagi 7 ta testdan Room migratsiyasi va XLSX tarkibining ustanovka bo‘yicha ajralishi ham o‘tdi. Ovoz uchun bitta mahalliy javob ishlatildi va VoiceLab krediti ketmadi. Android’ning 13 ta unit testi, release lint va serverning 7 ta testi o‘tdi.
+- 2026-12-10 kuni QR ko‘rsatadigan Windows EXE yig‘ildi. Ishlayotgan Wi-Fi serveridan olingan manzil EXE yaratgan QR’dan ZXing yordamida to‘liq o‘qildi. Loopback manzilida QR ko‘rsatilmasligi tekshirildi.

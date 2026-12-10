@@ -61,4 +61,9 @@
     <string name="server_address_invalid">Server manzili noto‘g‘ri. Manzil va portni tekshiring.</string>
     <string name="server_address_missing">Ustanovkalar ekranida server manzilini kiriting.</string>
     <string name="shop_name_too_long">Do‘kon nomi 120 belgigacha bo‘lishi kerak.</string>
+    <string name="server_qr_scan">QR kodni skanerlash</string>
+    <string name="server_qr_prompt">Kamerani Rizo Server QR kodiga qarating.</string>
+    <string name="server_qr_ready">Manzil kiritildi. Saqlashni bosing.</string>
+    <string name="server_qr_invalid">Rizo Server uchun mos QR kodni skanerlang.</string>
+    <string name="server_qr_camera_missing">Bu qurilmada kamera mavjud emas.</string>
 </resources>

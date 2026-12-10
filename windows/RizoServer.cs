@@ -2,10 +2,15 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using QRCoder;
 
 internal sealed class RizoServerWindow : Form
 {
@@ -17,6 +22,10 @@ internal sealed class RizoServerWindow : Form
     private readonly Label details = new Label();
     private readonly Button start = new Button();
     private readonly Button stop = new Button();
+    private readonly PictureBox qr = new PictureBox { BackColor = Color.White, SizeMode = PictureBoxSizeMode.CenterImage };
+    private readonly Label connectionDetails = new Label();
+    private readonly Button copyAddress = new Button();
+    private string connectionAddress;
     private readonly Timer timer = new Timer { Interval = 1500 };
     private readonly HttpClient http = new HttpClient(new HttpClientHandler
     {
@@ -34,6 +43,7 @@ internal sealed class RizoServerWindow : Form
     [STAThread]
     private static void Main()
     {
+        AppDomain.CurrentDomain.AssemblyResolve += LoadEmbeddedLibrary;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         try
@@ -52,7 +62,7 @@ internal sealed class RizoServerWindow : Form
         Text = "Rizo Server";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(520, 295);
+        ClientSize = new Size(520, 522);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -72,16 +82,51 @@ internal sealed class RizoServerWindow : Form
         Controls.Add(card);
         Controls.Add(header);
 
-        ConfigureButton(start, "Ishga tushirish", 24, 220, 224, Leaf, Forest);
-        ConfigureButton(stop, "To‘xtatish", 264, 220, 232, Color.White, Forest);
+        var connectionCard = new Panel { Left = 24, Top = 216, Width = 472, Height = 218, BackColor = Color.White };
+        qr.SetBounds(12, 12, 194, 194);
+        connectionCard.Controls.Add(qr);
+        connectionCard.Controls.Add(MakeLabel("Telefonni ulash", 228, 22, 220, 32, 14, Forest, FontStyle.Bold));
+        ConfigureLabel(connectionDetails, "", 228, 62, 220, 76, 10, Muted, FontStyle.Regular);
+        ConfigureButton(copyAddress, "Manzilni nusxalash", 228, 146, 200, Leaf, Forest);
+        copyAddress.Click += delegate
+        {
+            try { if (connectionAddress != null) Clipboard.SetText(connectionAddress); }
+            catch (ExternalException) { }
+        };
+        connectionCard.Controls.Add(connectionDetails);
+        connectionCard.Controls.Add(copyAddress);
+        Controls.Add(connectionCard);
+
+        ConfigureButton(start, "Ishga tushirish", 24, 452, 224, Leaf, Forest);
+        ConfigureButton(stop, "To‘xtatish", 264, 452, 232, Color.White, Forest);
         Controls.Add(start);
         Controls.Add(stop);
         start.Click += async delegate { await StartServerAsync(); };
         stop.Click += async delegate { StopOwnedServer(); failure = null; await RefreshAsync(); };
         timer.Tick += async delegate { await RefreshAsync(); };
         Shown += async delegate { await RefreshAsync(); timer.Start(); };
-        FormClosing += delegate { timer.Stop(); StopOwnedServer(); http.Dispose(); };
+        FormClosing += delegate
+        {
+            timer.Stop();
+            StopOwnedServer();
+            http.Dispose();
+            if (qr.Image != null) qr.Image.Dispose();
+        };
         Render(null);
+    }
+
+    private static Assembly LoadEmbeddedLibrary(object sender, ResolveEventArgs args)
+    {
+        if (new AssemblyName(args.Name).Name != "QRCoder") return null;
+        using (var source = typeof(RizoServerWindow).Assembly.GetManifestResourceStream("RizoQRCoder"))
+        {
+            if (source == null) return null;
+            using (var bytes = new MemoryStream())
+            {
+                source.CopyTo(bytes);
+                return Assembly.Load(bytes.ToArray());
+            }
+        }
     }
 
     private async Task<Health> ReadHealthAsync()
@@ -164,6 +209,7 @@ internal sealed class RizoServerWindow : Form
 
     private void Render(Health health)
     {
+        RenderConnection(health == null ? null : GetPhoneAddress(health.lanAddress));
         var owned = IsRunning(ownedServer);
         start.Enabled = project != null && !changing && health == null && !owned;
         stop.Enabled = !changing && owned;
@@ -187,6 +233,44 @@ internal sealed class RizoServerWindow : Form
                 ? "Ilovani Rizo loyiha papkasi ichiga joylang."
                 : "Samsung sinovi uchun serverni ishga tushiring.");
         }
+    }
+
+    private void RenderConnection(string address)
+    {
+        copyAddress.Enabled = address != null;
+        connectionDetails.Text = address == null
+            ? "QR kod chiqishi uchun serverning Wi-Fi ulanishini yoqing."
+            : address + Environment.NewLine + Environment.NewLine +
+                "Rizo ilovasida Server sozlamalari orqali QR kodni skanerlang.";
+        if (connectionAddress == address) return;
+        connectionAddress = address;
+        var previous = qr.Image;
+        qr.Image = address == null ? null : CreateQrImage(address, qr.ClientSize.Width);
+        if (previous != null) previous.Dispose();
+    }
+
+    private static Bitmap CreateQrImage(string address, int width)
+    {
+        using (var generator = new QRCodeGenerator())
+        using (var data = generator.CreateQrCode("rizo-server:" + address, QRCodeGenerator.ECCLevel.Q))
+        using (var code = new QRCode(data))
+            return code.GetGraphic(Math.Max(1, width / data.ModuleMatrix.Count));
+    }
+
+    private static string GetPhoneAddress(string lanAddress)
+    {
+        if (string.IsNullOrWhiteSpace(lanAddress)) return null;
+        Uri address;
+        IPAddress ip;
+        if (!Uri.TryCreate("http://" + lanAddress, UriKind.Absolute, out address)
+            || address.AbsolutePath != "/" || address.Query != "" || address.Fragment != "" || address.UserInfo != ""
+            || address.Port < 1 || !IPAddress.TryParse(address.Host, out ip) || ip.AddressFamily != AddressFamily.InterNetwork)
+            return null;
+
+        var bytes = ip.GetAddressBytes();
+        var isLocal = bytes[0] == 10 || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+            || (bytes[0] == 192 && bytes[1] == 168);
+        return isLocal ? address.GetLeftPart(UriPartial.Authority) : null;
     }
 
     private void StopOwnedServer()

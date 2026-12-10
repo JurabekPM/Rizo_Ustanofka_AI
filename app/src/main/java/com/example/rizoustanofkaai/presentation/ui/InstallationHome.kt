@@ -1,5 +1,7 @@
 package com.example.rizoustanofkaai.presentation.ui
 
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -43,6 +47,8 @@ import com.example.rizoustanofkaai.BuildConfig
 import com.example.rizoustanofkaai.R
 import com.example.rizoustanofkaai.presentation.RizoViewModel
 import com.example.rizoustanofkaai.products.domain.Installation
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import java.text.DateFormat
 import java.util.Date
 
@@ -120,6 +126,7 @@ internal fun InstallationHome(model: RizoViewModel) {
             initialAddress = model.serverAddress?.url.orEmpty(),
             onDismiss = { changingServer = false },
             onSave = model::saveServerAddress,
+            fromQr = model::scannedServerAddress,
         )
     }
 }
@@ -179,9 +186,29 @@ private fun NewInstallationDialog(onDismiss: () -> Unit, onCreate: (String) -> U
 }
 
 @Composable
-private fun ServerSettingsDialog(initialAddress: String, onDismiss: () -> Unit, onSave: (String) -> Boolean) {
+private fun ServerSettingsDialog(
+    initialAddress: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Boolean,
+    fromQr: (String) -> String?,
+) {
     var address by rememberSaveable { mutableStateOf(initialAddress) }
     var invalid by rememberSaveable { mutableStateOf(false) }
+    var scanMessage by rememberSaveable { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
+        result.contents?.let { payload ->
+            val scanned = fromQr(payload)
+            if (scanned == null) {
+                scanMessage = R.string.server_qr_invalid
+            } else {
+                address = scanned
+                invalid = false
+                scanMessage = R.string.server_qr_ready
+            }
+        }
+    }
     val save = {
         if (onSave(address)) onDismiss() else invalid = true
     }
@@ -189,30 +216,57 @@ private fun ServerSettingsDialog(initialAddress: String, onDismiss: () -> Unit, 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.server_settings)) },
         text = {
-            OutlinedTextField(
-                value = address,
-                onValueChange = {
-                    address = it
-                    invalid = false
-                },
-                label = { Text(stringResource(R.string.server_address)) },
-                placeholder = {
-                    Text(stringResource(if (BuildConfig.DEBUG) R.string.server_lan_example else R.string.server_https_example))
-                },
-                supportingText = {
-                    val hint = when {
-                        invalid -> R.string.server_address_invalid
-                        BuildConfig.DEBUG -> R.string.server_address_debug_hint
-                        else -> R.string.server_address_https_hint
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = {
+                        address = it
+                        invalid = false
+                        scanMessage = null
+                    },
+                    label = { Text(stringResource(R.string.server_address)) },
+                    placeholder = {
+                        Text(stringResource(if (BuildConfig.DEBUG) R.string.server_lan_example else R.string.server_https_example))
+                    },
+                    supportingText = {
+                        val hint = when {
+                            invalid -> R.string.server_address_invalid
+                            BuildConfig.DEBUG -> R.string.server_address_debug_hint
+                            else -> R.string.server_address_https_hint
+                        }
+                        Text(stringResource(hint))
+                    },
+                    isError = invalid,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = {
+                    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                        scanMessage = R.string.server_qr_camera_missing
+                    } else {
+                        focus.clearFocus()
+                        scan.launch(
+                            ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                .setCaptureActivity(ServerQrCaptureActivity::class.java)
+                                .setPrompt(context.getString(R.string.server_qr_prompt))
+                                .setBeepEnabled(false)
+                                .setBarcodeImageEnabled(false),
+                        )
                     }
-                    Text(stringResource(hint))
-                },
-                isError = invalid,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
+                }) {
+                    Text(stringResource(R.string.server_qr_scan))
+                }
+                scanMessage?.let {
+                    Text(
+                        stringResource(it),
+                        color = if (it == R.string.server_qr_ready) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         },
         confirmButton = {
             Button(enabled = address.isNotBlank(), onClick = save) { Text(stringResource(R.string.save)) }

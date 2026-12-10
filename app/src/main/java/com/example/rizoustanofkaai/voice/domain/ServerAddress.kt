@@ -9,6 +9,15 @@ internal interface ServerSettings {
     fun save(address: ServerAddress)
 }
 
+internal fun addressFromServerQr(payload: String, parse: (String) -> ServerAddress?): ServerAddress? {
+    val code = payload.trim()
+    if (!code.startsWith(ServerQrPrefix)) return null
+    val address = parse(code.removePrefix(ServerQrPrefix)) ?: return null
+    return address.takeIf { it.usesLocalNetwork || it.url.startsWith("https://") }
+}
+
+private const val ServerQrPrefix = "rizo-server:"
+
 internal class ServerAddress private constructor(val url: String, val usesLocalNetwork: Boolean) {
     companion object {
         fun parse(input: String, allowLocalHttp: Boolean): ServerAddress? {
