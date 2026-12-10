@@ -1,4 +1,4 @@
-param([string] $QrPackage)
+param([string] $QrPackage, [switch] $Bundled)
 
 $ErrorActionPreference = 'Stop'
 
@@ -40,7 +40,7 @@ try {
         $archive.Dispose()
     }
 
-    $nodePath = if ($node) { $node.Source } else { '' }
+    $nodePath = if (!$Bundled -and $node) { $node.Source } else { '' }
     [IO.File]::WriteAllText($runtimeHint, $nodePath)
     $options = @(
         '/nologo', '/target:winexe', '/optimize+', '/codepage:65001',

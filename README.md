@@ -27,9 +27,13 @@ VoiceLab onlayn taklifida Sado ASR v2’ni ko‘rsatadi. API model versiyasini t
 
 ## Rizo Server Windows ilovasi
 
-`windows/RizoServer.exe` ni oching, keyin **Ishga tushirish**ni bosing. Server ishlashi davomida oynani ochiq qoldiring. **To‘xtatish** shu oynadan boshlangan serverni to‘xtatadi. `windows/RizoServer.exe` va `windows/RizoServer.exe.config` fayllarini bir papkada, loyiha ichida saqlang. Yuqori DPI ko‘rinishi Windows 10 va 11’da .NET Framework 4.7 yoki yangirog‘i bilan ishlaydi.
+1. 64 bitli Windows’da `RizoServer-Setup.exe` ni ishga tushiring. Installer Start menyusiga Rizo Server’ni qo‘shadi va Windows uchun Node.js’ni o‘zi bilan olib keladi.
+2. **Sozlamalar** orqali ochilgan mahalliy faylda `VOICELAB_API_KEY` ni kiriting. Wi-Fi ulanishi uchun `RIZO_LAN_HOST` va `RIZO_LAN_CLIENTS` qatorlarini izohdan chiqaring va o‘z IP manzillaringizni yozing. Faylni saqlab, **Ishga tushirish**ni bosing. Sozlamalar ishlayotgan serverga qayta ishga tushirgandan so‘ng qo‘llanadi.
+3. Oynani yopganda ishlayotgan server bildirishnomalar sohasida (treyda) qoladi. Ikonkani ikki marta bosib oynani qayta oching. Trey menyusidan serverni to‘xtatish yoki dasturdan chiqish mumkin. **Chiqish** shu dastur ishga tushirgan serverni ham to‘xtatadi.
 
-Qayta yig‘ish uchun loyiha papkasida `.\windows\build.ps1` ni ishga tushiring.
+Yangilash yoki o‘chirishdan oldin trey menyusidagi **Chiqish**ni bosing. Mahalliy `server/.env` fayli qayta o‘rnatish uchun saqlanadi. Kompyuter uyquga ketganida yoki Windows sessiyasi tugaganda telefon serverga ulana olmaydi.
+
+Installer yig‘ish uchun Inno Setup 6.3 yoki yangirog‘ini o‘rnating va `.\windows\build-installer.ps1` ni ishga tushiring. Natija `build/windows-installer/RizoServer-Setup.exe` manziliga yoziladi. Loyiha papkasida ishlaydigan odatiy EXE uchun `.\windows\build.ps1` dan foydalaning. [Inno Setup](https://jrsoftware.org/inno-setup/downloads)
 
 Server Wi-Fi orqali ochilganda Windows oynasida **Telefonni ulash** bo‘limida QR kod chiqadi. Telefonda **Server sozlamalari → QR kodni skanerlash** ni bosing, kamerani Windows oynasidagi kodga qarating va manzil to‘lgach **Saqlash**ni bosing.
 
