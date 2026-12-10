@@ -60,14 +60,14 @@ internal fun VoiceOrb(phase: CapturePhase, microphoneLevel: () -> Float, modifie
         val radius = size.minDimension * .347f
         val haloRadius = size.minDimension * .5f
         val ambientTint = when (phase) {
-            CapturePhase.Recording -> Color(0xFFBF74CE)
-            CapturePhase.Transcribing -> Color(0xFF768CF5)
+            CapturePhase.Recording -> Color(0xFFBA60EE)
+            CapturePhase.Transcribing -> Color(0xFF6E85F8)
             CapturePhase.Retry -> Color(0xFFD190AD)
             CapturePhase.Ready -> Color(0xFFA278EB)
         }
         val halo = Brush.radialGradient(
             0f to ambientTint.copy(alpha = if (dark) .73f else .56f),
-            .68f to ambientTint.copy(alpha = if (dark) .32f else .25f),
+            .64f to ambientTint.copy(alpha = if (dark) .50f else .37f),
             1f to Color.Transparent,
             center = center, radius = haloRadius,
         )
@@ -106,7 +106,7 @@ internal fun VoiceOrb(phase: CapturePhase, microphoneLevel: () -> Float, modifie
         onDrawBehind {
             val volume = if (phase == CapturePhase.Recording) level().coerceIn(0f, 1f) else 0f
             val moving = phase == CapturePhase.Recording || phase == CapturePhase.Transcribing
-            drawCircle(halo, haloRadius, center, alpha = if (moving) .96f else .76f)
+            drawCircle(halo, haloRadius, center, alpha = if (moving) 1f else .86f)
             scale(1f + volume * .095f, pivot = center) {
                 drawPath(shell, rim, alpha = .18f, style = reflection)
                 drawPath(shell, core)

@@ -46,16 +46,19 @@ internal fun Modifier.voiceGlass(
         val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), radius)) }
         val tintBrush = Brush.linearGradient(tint)
         val rimBrush = Brush.sweepGradient(rim, Offset(size.width / 2, size.height / 2))
-        val reflection = Brush.verticalGradient(listOf(Color.White.copy(alpha = .19f), Color.Transparent), endY = size.height * .56f)
+        val reflection = Brush.verticalGradient(listOf(Color.White.copy(alpha = .25f), Color.Transparent), endY = size.height * .51f)
         val blur = 6.dp.toPx()
         val frostEffect = if (Build.VERSION.SDK_INT >= 31) BlurEffect(null, blur, blur, TileMode.Clamp) else null
         val bounds = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt())
-        val haloStrokes = (12 downTo 1).map { step -> Stroke(width = (step * 1.45f).dp.toPx()) }
-        val edge = Stroke(1.dp.toPx())
+        val haloStrokes = (12 downTo 1).map { step ->
+            val spread = (12 - step) / 11f
+            Stroke(width = (step * 1.8f).dp.toPx()) to (.009f + .065f * spread * spread)
+        }
+        val edge = Stroke(1.2.dp.toPx())
         onDrawWithContent {
             val energy = glow().coerceIn(0f, 1f)
-            haloStrokes.forEachIndexed { index, stroke ->
-                drawRoundRect(rimBrush, cornerRadius = radius, alpha = energy * (.008f + index * .0022f), style = stroke)
+            haloStrokes.forEach { (stroke, opacity) ->
+                drawRoundRect(rimBrush, cornerRadius = radius, alpha = energy * opacity, style = stroke)
             }
             clipPath(outline) {
                 val target = position
@@ -71,7 +74,7 @@ internal fun Modifier.voiceGlass(
                 drawRoundRect(reflection, cornerRadius = radius)
             }
             drawContent()
-            drawRoundRect(rimBrush, cornerRadius = radius, alpha = .38f + energy * .55f, style = edge)
+            drawRoundRect(rimBrush, cornerRadius = radius, alpha = .40f + energy * .58f, style = edge)
         }
     }
 }

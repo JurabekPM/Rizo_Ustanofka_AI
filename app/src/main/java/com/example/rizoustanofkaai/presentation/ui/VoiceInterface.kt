@@ -116,7 +116,7 @@ internal fun VoiceDock(
             CapturePhase.Recording -> 1f
             CapturePhase.Transcribing -> .88f
             CapturePhase.Retry -> .68f
-            CapturePhase.Ready -> .53f
+            CapturePhase.Ready -> .63f
         },
         tween(360),
         label = "voice capsule glow",

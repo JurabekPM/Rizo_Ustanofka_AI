@@ -82,7 +82,7 @@ internal fun VoiceResult(
     }
     val shownChunks = revealed
     val isRevealing = shownChunks in 1..ends.size && text == original
-    val energy by animateFloatAsState(if (isRevealing) .98f else .47f, tween(410), label = "voice result glow")
+    val energy by animateFloatAsState(if (isRevealing) 1f else .55f, tween(410), label = "voice result glow")
     val transform = remember(shownChunks, isRevealing) {
         if (!isRevealing) null else {
             val start = ends.getOrElse(shownChunks - 2) { 0 }
