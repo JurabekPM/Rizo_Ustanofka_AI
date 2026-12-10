@@ -196,6 +196,7 @@ private fun ServerSettingsDialog(
     var invalid by rememberSaveable { mutableStateOf(false) }
     var scanMessage by rememberSaveable { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
+    val scanPrompt = stringResource(R.string.server_qr_prompt)
     val focus = LocalFocusManager.current
     val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let { payload ->
@@ -250,7 +251,7 @@ private fun ServerSettingsDialog(
                         scan.launch(
                             ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                                 .setCaptureActivity(ServerQrCaptureActivity::class.java)
-                                .setPrompt(context.getString(R.string.server_qr_prompt))
+                                .setPrompt(scanPrompt)
                                 .setBeepEnabled(false)
                                 .setBarcodeImageEnabled(false),
                         )
