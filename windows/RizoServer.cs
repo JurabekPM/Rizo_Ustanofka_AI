@@ -20,9 +20,12 @@ internal sealed class RizoServerWindow : Form
     private const string CopyLabel = "Manzilni nusxalash";
     private readonly Label status = new Label();
     private readonly Label details = new Label();
-    private readonly ServerStatusDot statusDot = new ServerStatusDot { BackColor = ServerStyle.Surface };
-    private readonly Button start = new ServerButton(true);
-    private readonly Button stop = new ServerButton(false);
+    private const int StatusGlowPadding = 8;
+    private readonly ServerMark mark = new ServerMark { BackColor = ServerStyle.Page, TabStop = false };
+    private readonly ServerCard statusCard = new ServerCard(ServerStyle.Surface, 16, StatusGlowPadding);
+    private readonly ServerStatusDot statusDot = new ServerStatusDot { BackColor = ServerStyle.Surface, TabStop = false };
+    private readonly Button start = new ServerButton(ServerAction.Start);
+    private readonly Button stop = new ServerButton(ServerAction.Stop);
     private readonly PictureBox qr = new PictureBox
     {
         AccessibleName = "Rizo Server QR kodi",
@@ -32,10 +35,14 @@ internal sealed class RizoServerWindow : Form
     private readonly Label qrPlaceholder = new Label();
     private readonly Label connectionDetails = new Label();
     private readonly Label addressLabel = new Label();
-    private readonly Button copyAddress = new ServerButton(false);
+    private readonly Button copyAddress = new ServerButton(ServerAction.Copy);
     private string connectionAddress;
     private readonly Timer timer = new Timer { Interval = 1500 };
     private readonly Timer copyFeedback = new Timer { Interval = 1700 };
+    private readonly Timer motion = new Timer { Interval = 33 };
+    private readonly Stopwatch motionClock = new Stopwatch();
+    private bool serverActive;
+    private Color statusGlow = ServerStyle.Success;
     private readonly HttpClient http = new HttpClient(new HttpClientHandler
     {
         UseProxy = false,
@@ -93,6 +100,9 @@ internal sealed class RizoServerWindow : Form
         start.Click += async delegate { await StartServerAsync(); };
         stop.Click += async delegate { StopOwnedServer(); failure = null; await RefreshAsync(); };
         timer.Tick += async delegate { await RefreshAsync(); };
+        motion.Tick += delegate { Animate(); };
+        VisibleChanged += delegate { UpdateMotion(); };
+        Resize += delegate { UpdateMotion(); };
         Shown += async delegate
         {
             await RefreshAsync();
@@ -102,6 +112,8 @@ internal sealed class RizoServerWindow : Form
         {
             timer.Stop();
             copyFeedback.Stop();
+            motion.Stop();
+            motionClock.Stop();
             StopOwnedServer();
             http.Dispose();
             if (qr.Image != null) qr.Image.Dispose();
@@ -113,18 +125,19 @@ internal sealed class RizoServerWindow : Form
 
     private void BuildLayout()
     {
-        var mark = new ServerMark { BackColor = ServerStyle.Page };
         mark.SetBounds(26, 21, 50, 50);
         Controls.Add(mark);
         Controls.Add(MakeLabel("Rizo Server", 90, 16, 524, 39, 22, ServerStyle.Text, FontStyle.Bold));
         Controls.Add(MakeLabel("Rizo Ustanofka AI", 92, 56, 522, 21, 10, ServerStyle.Muted, FontStyle.Regular));
 
-        var statusCard = new ServerCard(ServerStyle.Surface, 16);
-        statusCard.SetBounds(26, 94, 588, 84);
-        statusDot.SetBounds(20, 20, 24, 24);
+        statusCard.SetBounds(26 - StatusGlowPadding, 94 - StatusGlowPadding,
+            588 + 2 * StatusGlowPadding, 84 + 2 * StatusGlowPadding);
+        statusDot.SetBounds(20 + StatusGlowPadding, 20 + StatusGlowPadding, 24, 24);
         statusCard.Controls.Add(statusDot);
-        ConfigureLabel(status, "", 55, 13, 513, 27, 13, ServerStyle.Text, FontStyle.Bold);
-        ConfigureLabel(details, "", 55, 43, 513, 35, 10, ServerStyle.Muted, FontStyle.Regular);
+        ConfigureLabel(status, "", 55 + StatusGlowPadding, 13 + StatusGlowPadding,
+            513, 27, 13, ServerStyle.Text, FontStyle.Bold);
+        ConfigureLabel(details, "", 55 + StatusGlowPadding, 43 + StatusGlowPadding,
+            513, 35, 10, ServerStyle.Muted, FontStyle.Regular);
         statusCard.Controls.Add(status);
         statusCard.Controls.Add(details);
         Controls.Add(statusCard);
@@ -279,16 +292,19 @@ internal sealed class RizoServerWindow : Form
         {
             status.Text = "Server ishga tushmoqda";
             details.Text = "Server holati tekshirilmoqda…";
-            statusDot.SetColors(ServerStyle.Violet, ServerStyle.VioletLight);
+            ApplyStatusColors(ServerStyle.Violet, ServerStyle.VioletLight, ServerStyle.VioletLight, ServerStyle.StartingBorder);
         }
         else if (health != null)
         {
             status.Text = health.configured ? "Server ishlayapti" : "Server ishlayapti · kalit kerak";
             details.Text = !health.configured ? "VoiceLab kalitini server/.env fayliga kiriting."
-                : address != null ? "Telefonni Wi-Fi orqali ulash mumkin."
+                : address != null ? (owned ? "Telefonni Wi-Fi orqali ulash mumkin." :
+                    "Wi-Fi ulanishi tayyor. Serverni boshqa jarayon boshqaryapti.")
                 : "Mahalliy server faol. Telefon uchun Wi-Fi ulanishini yoqing.";
-            statusDot.SetColors(health.configured ? ServerStyle.Success : ServerStyle.Alert,
-                health.configured ? ServerStyle.SuccessLight : ServerStyle.AlertLight);
+            if (health.configured)
+                ApplyStatusColors(ServerStyle.Success, ServerStyle.SuccessLight, ServerStyle.ReadyCard, ServerStyle.ReadyBorder);
+            else
+                ApplyStatusColors(ServerStyle.Alert, ServerStyle.AlertLight, ServerStyle.AlertCard, ServerStyle.AlertBorder);
         }
         else
         {
@@ -296,9 +312,60 @@ internal sealed class RizoServerWindow : Form
             details.Text = failure ?? (project == null
                 ? "Ilovani Rizo loyiha papkasi ichiga joylang."
                 : "Telefonni ulash uchun serverni ishga tushiring.");
-            statusDot.SetColors(failure == null ? ServerStyle.Muted : ServerStyle.Alert,
-                failure == null ? ServerStyle.Disabled : ServerStyle.AlertLight);
+            if (failure == null)
+                ApplyStatusColors(ServerStyle.Muted, ServerStyle.Disabled, ServerStyle.Surface, ServerStyle.Stroke);
+            else
+                ApplyStatusColors(ServerStyle.Alert, ServerStyle.AlertLight, ServerStyle.AlertCard, ServerStyle.AlertBorder);
         }
+        serverActive = !changing && health != null;
+        UpdateMotion();
+    }
+
+    private void UpdateMotion()
+    {
+        if (IsDisposed || Disposing) return;
+        if (!serverActive || !Visible || WindowState == FormWindowState.Minimized || !AllowsClientAnimation())
+        {
+            if (!motion.Enabled) return;
+            motion.Stop();
+            motionClock.Reset();
+            mark.SetPhase(null);
+            statusCard.SetGlow(statusGlow, 0f);
+        }
+        else if (!motion.Enabled)
+        {
+            motionClock.Restart();
+            Animate();
+            motion.Start();
+        }
+    }
+
+    private void Animate()
+    {
+        var elapsed = motionClock.Elapsed.TotalSeconds;
+        var phase = (float)(elapsed % 1.65 * 2 * Math.PI / 1.65);
+        var glow = (float)(0.58 + 0.36 * Math.Sin(elapsed * 2 * Math.PI / 2.7));
+        mark.SetPhase(phase);
+        statusCard.SetGlow(statusGlow, glow);
+    }
+
+    private static bool AllowsClientAnimation()
+    {
+        const uint getClientAreaAnimation = 0x1042;
+        int enabled;
+        return !SystemParametersInfo(getClientAreaAnimation, 0, out enabled, 0) || enabled != 0;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    private static extern bool SystemParametersInfo(uint action, uint parameter, out int value, uint flags);
+
+    private void ApplyStatusColors(Color ink, Color halo, Color background, Color outline)
+    {
+        status.ForeColor = ink;
+        statusGlow = ink;
+        statusDot.BackColor = background;
+        statusDot.SetColors(ink, halo);
+        statusCard.SetSurface(background, outline);
     }
 
     private void RenderConnection(string address)
