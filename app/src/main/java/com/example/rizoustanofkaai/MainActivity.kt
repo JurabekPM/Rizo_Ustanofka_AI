@@ -5,14 +5,18 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.key
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.rizoustanofkaai.presentation.RizoViewModel
+import com.example.rizoustanofkaai.presentation.ui.InstallationHome
 import com.example.rizoustanofkaai.presentation.ui.RizoScreen
 import com.example.rizoustanofkaai.presentation.ui.theme.RizoUstanofkaAITheme
 import java.io.IOException
@@ -27,7 +31,14 @@ class MainActivity : ComponentActivity() {
         val app = application as RizoApplication
         viewModelFactory {
             initializer {
-                RizoViewModel(app.products, app.productExporter, app.voiceRecorder(), app.transcribeRecording)
+                RizoViewModel(
+                    app.installations,
+                    app.productExporter,
+                    app.voiceRecorder(),
+                    app.serverSettings,
+                    app::transcribeRecording,
+                    createSavedStateHandle(),
+                )
             }
         }
     }
@@ -38,12 +49,11 @@ class MainActivity : ComponentActivity() {
         if (granted) requestMicrophoneIfNeeded() else model.localNetworkDenied()
     }
     private val document = registerForActivityResult(ActivityResultContracts.CreateDocument(ExcelMimeType)) { uri ->
-        if (uri != null) {
-            val resolver = application.contentResolver
-            model.export {
-                resolver.openOutputStream(uri, "wt") ?: throw IOException("Couldn't open document")
+        model.export(uri?.let {
+            {
+                application.contentResolver.openOutputStream(it, "wt") ?: throw IOException("Couldn't open document")
             }
-        }
+        })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,12 +61,21 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RizoUstanofkaAITheme {
-                RizoScreen(model, onMicrophone = ::record, onExport = ::export)
+                val installation = model.state.installation
+                if (installation == null) {
+                    InstallationHome(model)
+                } else {
+                    BackHandler(onBack = model::closeInstallation)
+                    key(installation.id) {
+                        RizoScreen(model, onMicrophone = ::record, onExport = ::export)
+                    }
+                }
             }
         }
     }
+
     private fun record(): Boolean {
-        if (BuildConfig.RIZO_USE_LOCAL_NETWORK && Build.VERSION.SDK_INT >= 37 &&
+        if (model.serverAddress?.usesLocalNetwork == true && Build.VERSION.SDK_INT >= 37 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         ) {
             localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -74,8 +93,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun export() {
+        val installation = model.prepareExport() ?: return
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
-        document.launch("rizo-tovarlar-$date.xlsx")
+        val name = installation.name.take(72).map {
+            if (it.isISOControl() || it in "\\/:*?\"<>|") '-' else it
+        }.joinToString("")
+        document.launch("rizo-$name-$date.xlsx")
     }
 
     override fun onStop() {

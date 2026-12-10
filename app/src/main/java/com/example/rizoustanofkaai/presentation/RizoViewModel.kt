@@ -4,19 +4,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rizoustanofkaai.R
+import com.example.rizoustanofkaai.products.domain.Installation
+import com.example.rizoustanofkaai.products.domain.InstallationRepository
 import com.example.rizoustanofkaai.products.domain.Product
 import com.example.rizoustanofkaai.products.domain.ProductExporter
 import com.example.rizoustanofkaai.products.domain.ProductRepository
 import com.example.rizoustanofkaai.voice.domain.MaximumRecordingMillis
 import com.example.rizoustanofkaai.voice.domain.PendingTranscription
+import com.example.rizoustanofkaai.voice.domain.ServerAddress
+import com.example.rizoustanofkaai.voice.domain.ServerSettings
 import com.example.rizoustanofkaai.voice.domain.TranscribeRecording
 import com.example.rizoustanofkaai.voice.domain.TranscriptionException
 import com.example.rizoustanofkaai.voice.domain.TranscriptionFailure
 import com.example.rizoustanofkaai.voice.domain.VoiceRecorder
-import kotlinx.coroutines.CancellationException
+import com.example.rizoustanofkaai.voice.domain.addressFromServerQr
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -36,6 +41,8 @@ internal data class ProductDraft(
 }
 
 internal data class RizoState(
+    val installations: List<Installation> = emptyList(),
+    val installation: Installation? = null,
     val products: List<Product> = emptyList(),
     val capture: CapturePhase = CapturePhase.Ready,
     val seconds: Int = 0,
@@ -46,19 +53,24 @@ internal data class RizoState(
     val writing: Boolean = false,
 ) {
     val available: Boolean get() = !loading && !loadFailed && !writing
-    val canStart: Boolean get() = available && draft == null && capture == CapturePhase.Ready
+    val canLeave: Boolean get() = !writing && draft == null && capture == CapturePhase.Ready
+    val canStart: Boolean get() = installation != null && available && canLeave
 }
 
 internal class RizoViewModel(
-    private val products: ProductRepository,
+    private val installations: InstallationRepository,
     private val productExporter: ProductExporter,
     private val recorder: VoiceRecorder,
-    private val transcribeRecording: TranscribeRecording,
+    private val serverSettings: ServerSettings,
+    private val transcriberFor: (ServerAddress) -> TranscribeRecording,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private var pending: PendingTranscription? = null
+    private var activeTranscriber: TranscribeRecording? = null
     private var timer: Job? = null
+    private var reading: Job? = null
 
-    var state by mutableStateOf(RizoState())
+    var state by mutableStateOf(RizoState(writing = savedState.contains(ExportingInstallation)))
         private set
 
     var microphoneLevel by mutableFloatStateOf(0f)
@@ -68,18 +80,77 @@ internal class RizoViewModel(
         reload()
     }
 
+    val serverAddress: ServerAddress? get() = serverSettings.address
+
+    fun scannedServerAddress(code: String): String? = addressFromServerQr(code, serverSettings::parse)?.url
+
+    fun saveServerAddress(input: String): Boolean {
+        if (state.installation != null || !state.canLeave) return false
+        val address = serverSettings.parse(input) ?: return false
+        serverSettings.save(address)
+        return true
+    }
+
     fun reload() {
+        reading?.cancel()
         state = state.copy(loading = true, loadFailed = false, notice = null)
-        viewModelScope.launch {
+        reading = viewModelScope.launch {
             try {
-                val rows = products.load()
-                state = state.copy(products = rows, loading = false)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
+                val active = state.installation
+                if (active != null) {
+                    loadProducts(active)
+                } else {
+                    val list = installations.list()
+                    val restored = list.firstOrNull { it.id == savedState.get<String>(OpenInstallation) }
+                    if (restored == null) {
+                        savedState.remove<String>(OpenInstallation)
+                    }
+                    state = state.copy(installations = list, loading = false)
+                    if (restored != null) loadProducts(restored)
+                }
+            } catch (_: IOException) {
                 state = state.copy(loading = false, loadFailed = true, notice = R.string.load_error)
             }
         }
     }
+
+    fun createInstallation(input: String) {
+        if (state.installation != null || !state.available) return
+        val name = Installation.nameForSaving(input) ?: return
+        state = state.copy(writing = true, notice = null)
+        viewModelScope.launch {
+            try {
+                val created = installations.create(name)
+                savedState[OpenInstallation] = created.id
+                state = state.copy(installation = created, products = emptyList(), writing = false)
+            } catch (_: IOException) {
+                state = state.copy(writing = false, notice = R.string.save_error)
+            }
+        }
+    }
+
+    fun openInstallation(installation: Installation) {
+        if (state.installation != null || !state.available) return
+        savedState[OpenInstallation] = installation.id
+        state = state.copy(installation = installation, products = emptyList())
+        reload()
+    }
+
+    fun closeInstallation() {
+        if (!state.canLeave) return
+        savedState.remove<String>(OpenInstallation)
+        state = state.copy(installation = null, products = emptyList())
+        reload()
+    }
+
+    private suspend fun loadProducts(installation: Installation) {
+        state = state.copy(installation = installation, loading = true)
+        val rows = installations.products(installation.id).load()
+        state = state.copy(products = rows, loading = false)
+    }
+
+    private fun currentProducts(): ProductRepository? =
+        state.installation?.let { installations.products(it.id) }
 
     fun permissionDenied() {
         state = state.copy(notice = R.string.microphone_permission)
@@ -91,8 +162,13 @@ internal class RizoViewModel(
 
     fun startRecording(): Boolean {
         if (!state.canStart) return false
+        val address = serverAddress ?: run {
+            state = state.copy(notice = R.string.server_address_missing)
+            return false
+        }
         return try {
             recorder.start()
+            activeTranscriber = transcriberFor(address)
             state = state.copy(capture = CapturePhase.Recording, seconds = 0, notice = null)
             val startedAt = TimeSource.Monotonic.markNow()
             timer = viewModelScope.launch {
@@ -108,6 +184,8 @@ internal class RizoViewModel(
             }
             true
         } catch (_: Exception) {
+            recorder.close()
+            activeTranscriber = null
             state = state.copy(notice = R.string.microphone_error)
             false
         }
@@ -120,10 +198,12 @@ internal class RizoViewModel(
         val audio = try {
             recorder.finish()
         } catch (_: Exception) {
+            activeTranscriber = null
             state = state.copy(capture = CapturePhase.Ready, notice = R.string.record_again_error)
             return
         }
         if (audio == null) {
+            activeTranscriber = null
             state = state.copy(capture = CapturePhase.Ready, notice = R.string.hold_to_record_hint)
             return
         }
@@ -136,6 +216,7 @@ internal class RizoViewModel(
         timer?.cancel()
         microphoneLevel = 0f
         recorder.close()
+        activeTranscriber = null
         state = state.copy(capture = CapturePhase.Ready, notice = R.string.recording_interrupted)
     }
 
@@ -151,6 +232,7 @@ internal class RizoViewModel(
 
     private fun transcribe() {
         val recording = pending ?: return
+        val transcribeRecording = activeTranscriber ?: return
         state = state.copy(capture = CapturePhase.Transcribing, notice = null)
         viewModelScope.launch {
             try {
@@ -186,11 +268,13 @@ internal class RizoViewModel(
     fun saveDraft() {
         val draft = state.draft ?: return
         val name = draft.nameToSave ?: return
+        val products = currentProducts() ?: return
         if (state.available) writeProducts { products.save(draft.productId, name) }
     }
 
     fun removeProduct() {
         val id = state.draft?.productId ?: return
+        val products = currentProducts() ?: return
         if (state.available) writeProducts { products.remove(id) }
     }
 
@@ -206,12 +290,24 @@ internal class RizoViewModel(
         }
     }
 
-    fun export(openDestination: () -> OutputStream) {
-        val rows = state.products
-        if (rows.isEmpty() || !state.available) return
+    fun prepareExport(): Installation? {
+        val installation = state.installation ?: return null
+        if (!state.canStart || state.products.isEmpty()) return null
+        savedState[ExportingInstallation] = installation.id
         state = state.copy(writing = true, notice = null)
+        return installation
+    }
+
+    fun export(openDestination: (() -> OutputStream)?) {
+        val installationId = savedState.remove<String>(ExportingInstallation) ?: return
+        if (openDestination == null) {
+            state = state.copy(writing = false)
+            return
+        }
         viewModelScope.launch {
             val result = try {
+                val rows = installations.products(installationId).load()
+                if (rows.isEmpty()) throw IOException("The selected installation is empty")
                 productExporter.export(rows, openDestination)
                 R.string.export_success
             } catch (_: IOException) {
@@ -226,6 +322,12 @@ internal class RizoViewModel(
     private fun clearRecording() {
         pending?.close()
         pending = null
+        activeTranscriber = null
+    }
+
+    private companion object {
+        const val OpenInstallation = "open_installation"
+        const val ExportingInstallation = "exporting_installation"
     }
 
     override fun onCleared() {

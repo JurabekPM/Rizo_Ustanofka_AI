@@ -2,7 +2,7 @@
 
 ## Vazifa va amaldagi holat
 
-Rizo ustano‘vka xodimlariga do‘kondagi tovar nomlarini ovozdan kiritish, matnni tekshirish va ro‘yxatni Excelga chiqarishda yordam beradi. Ilova o‘zbek tilida. Ovoz yozish tugmasi bosib turiladi, qo‘yib yuborganda yozuv Rizo Server orqali VoiceLab’ga yuboriladi. Yozuvni qayta yuborishda mavjud vositalar bir xil so‘rov yoki ish identifikatoridan foydalanadi.
+Rizo ustano‘vka xodimlariga do‘kondagi tovar nomlarini qo‘lda yoki ovozdan kiritish, matnni tekshirish va har bir ustanovkani Excelga chiqarishda yordam beradi. Ustanovkalar telefonning Room bazasida saqlanadi. Ovoz yozishdan keyin yakuniy matn Rizo Server orqali VoiceLab’dan olinadi.
 
 Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Studio’ning mahalliy sozlamalari va ishlaydigan server konfiguratsiyasi bor. 2026-12-09 kuni tekshirilgan manba va konfiguratsiya fayllari ikki nusxada mos keldi. Rizo uchun GitHub va Studio nusxasini ulash holati quyida qayd etiladi.
 
@@ -10,7 +10,7 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 
 | Vazifa | Hozirgi fayllar | Keyingi o‘zgarishlar uchun joy |
 |---|---|---|
-| Tovar modeli, saqlash va eksport | `products/domain`, `products/data`, `presentation/RizoViewModel.kt` | `domain` tovar modeli va repository/eksport shartnomalarini belgilaydi. `data` `products.json`ni atomik yozadi va XLSX yaratadi. `presentation` tahrirlash, yuklash va saqlash holatini boshqaradi. |
+| Ustanovkalar, tovarlar va eksport | `products/domain`, `products/data`, `presentation/RizoViewModel.kt` | Room har bir ustanovka tovarlarini alohida saqlaydi. Birinchi ochilishda eski `products.json` yozuvlari «Oldingi ro‘yxat»ga ID va tartibi bilan ko‘chiriladi. XLSX faqat tanlangan ustanovkadan yoziladi. |
 | Ovoz yozish va matnga aylantirish | `voice/domain`, `voice/data`, `presentation/RizoViewModel.kt` | `domain` yozuv va transkripsiya shartnomalarini, davom ettirish va matnni tozalash qoidalarini belgilaydi. `data` MediaRecorder, HTTP javobi va vaqtinchalik xatodagi avtomatik qayta urinishni boshqaradi. |
 | Ekran, ruxsatlar va holat | `presentation`, `presentation/ui`, `presentation/ui/theme`, `MainActivity.kt` | ViewModel ekran holati va xabarlarni boshqaradi. Android kirish nuqtasi ruxsatlar, fayl tanlagichi va ViewModel bog‘liqliklarini ulaydi. |
 | Rizo Server orqali transkripsiya | `server/domain`, `server/data`, `server/presentation`, `server/server.mjs` | `domain` yuborish va natijani so‘rash amallarini belgilaydi. `data` VoiceLab’ga audio yuboradi va javobini o‘qiydi. `presentation` Android mijozining HTTP so‘rovlariga javob beradi. `server.mjs` qatlamlarni ulaydi va tinglovchilarni ishga tushiradi. |
@@ -21,6 +21,10 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 Ovoz muvaffaqiyatli yuborilgach, Rizo Server bergan transkripsiya ID’si joriy yozuv bilan saqlanadi. Natija olish uzilib qolsa, **Qayta yuborish** shu ID bo‘yicha davom etadi. Yuborishning o‘zi uzilsa, avvalgi audio va so‘rov identifikatori bilan qayta yuboriladi. Xato turlari `domain`da qiymat sifatida belgilanadi, ularning o‘zbekcha yozuvlari `presentation`da tanlanadi.
 
 Bosh ekrandagi ovoz shari ekranning o‘z fonida chiziladi. Ovozli yozuvdan tayyor natija kelgach, matn mikrofon kapsulasi ustidagi tahrirlash oynasida ochiladi. Matnning bo‘laklab paydo bo‘lishi va yog‘du Compose’da boshqariladi. Tahrirlash va saqlash uchun to‘liq natija ishlatiladi. Mikrofon kapsulasi va tahrirlash oynasi ro‘yxat ustidagi xira shisha qatlamini ulashadi.
+
+Server manzili **Server sozlamalari**dan almashtiriladi. Ovoz yozuvi va uning qayta yuborilishi bir xil serverga bog‘lanadi. Debug APK mahalliy IPv4 manzillari uchun HTTP’ga ruxsat beradi. Release APK HTTPS manzilini qabul qiladi. Server manzili tovarlar bazasidan alohida saqlanadi.
+
+Windows dasturi server holatidagi Wi-Fi manzilidan QR kod yaratadi. Android ilovasi QR’dan manzilni tanib, **Server sozlamalari** dagi maydonni to‘ldiradi. Manzil **Saqlash** bilan qo‘llanadi. QR’da VoiceLab kaliti saqlanmaydi.
 
 ## GitHub va sinovlar
 
@@ -41,3 +45,11 @@ Bosh ekrandagi ovoz shari ekranning o‘z fonida chiziladi. Ovozli yozuvdan tayy
 - Samsung’da suzuvchi oynani tahrirlab saqlash testi tahrirlangan nom saqlash amaliga to‘liq uzatilishini tekshirdi. Yakuniy APK o‘rnatilgach, saqlangan tovarlar fayli tekshirildi.
 - Ovoz shari, yozish kapsulasi va natija oynasidagi yog‘du 2026-12-10 kuni Samsung’da och va to‘q mavzularda kuchaytirildi va tekshirildi. Bir xil surish sinovida kadr vaqti p95 och mavzuda 17 ms dan 15 ms ga, to‘q mavzuda 15 ms dan 16 ms ga o‘zgardi.
 - Samsung’da bosib yozish, qo‘yib yuborish, natijani tahrirlash va Excel fayl tanlagichi tekshirildi. Ikki ovoz sinovi kompyuterdagi sinov javobi bilan bajarildi. VoiceLab aniqligi qayta o‘lchanmadi va kredit sarflanmadi. Yakuniy Wi-Fi APK o‘rnatildi va saqlangan tovarlar fayli o‘zgarishsiz qoldi.
+- 2026-12-10 kuni Samsung’ga ustanovkalar APK’si o‘rnatildi. Avvalgi 58 ta tovar «Oldingi ro‘yxat»da asl fayldagi son bilan mos chiqdi va telefon odatiy Rizo Server’ga ulana oldi.
+- Samsung’dagi ajratilgan nusxada ikki ustanovka, qo‘lda va ovoz bilan kiritish hamda server manzilini almashtirish tekshirildi. Qurilmadagi 7 ta testdan Room migratsiyasi va XLSX tarkibining ustanovka bo‘yicha ajralishi ham o‘tdi. Ovoz uchun bitta mahalliy javob ishlatildi va VoiceLab krediti ketmadi. Android’ning 13 ta unit testi, release lint va serverning 7 ta testi o‘tdi.
+- 2026-12-10 kuni QR ko‘rsatadigan Windows EXE yig‘ildi. Ishlayotgan Wi-Fi serveridan olingan manzil EXE yaratgan QR’dan ZXing yordamida to‘liq o‘qildi. Loopback manzilida QR ko‘rsatilmasligi tekshirildi.
+- Samsung Windows oynasidagi QR kodni haqiqiy kamera orqali o‘qidi. Server sozlamalarida manzil to‘ldi, saqlandi va telefon shu serverdan HTTP 200 javobini oldi. Sinovda audio yuborilmadi.
+- Windows oynasining yangi ko‘rinishi 144 DPI (150%) masshtabida PerMonitorV2 bilan tekshirildi. Oynadagi QR kodi ZXing orqali amaldagi server manziliga dekodlandi. Ajratilgan serverda ishga tushirish va to‘xtatish tugmalari ishladi. Yangilangan EXE va DPI sozlamasi o‘rnatilganda amaldagi server jarayoni davom etdi va Samsung Wi-Fi orqali HTTP 200 javobini oldi.
+- Windows oynasida «Ishga tushirish» yashil, «To‘xtatish» qizil rangda, jumladan nofaol holatda. Server ishlaganda logotip ustunlari navbatma-navbat o‘zgaradi va holat kartasi yumshoq yog‘dulanadi. Animatsiya server to‘xtaganda yoki oyna minimallashtirilganda tinishi tekshirildi. O‘rnatilgan EXE 150% masshtabda amaldagi server bilan sinovdan o‘tdi. Animatsiya davomida QR barqaror qoldi va undan to‘liq server manzili o‘qildi. Serverning 7 ta testi o‘tdi.
+- Server ishlab turganda yoki ishga tushayotganida «Ishga tushirish» yashiriladi va «To‘xtatish» o‘ng chetga joylashadi. Server to‘xtagach tugma yana ko‘rinadi. Ishlayotgan serverga ulangan o‘rnatilgan Windows oynasida tugma yashiringani, animatsiya va QR kodi 150% masshtabda tekshirildi.
+- Windows’da manzilni nusxalash tugmasi manzil qatorining o‘ng chetiga ikonka sifatida ko‘chirildi. 150% masshtabda amaldagi manzil to‘liq nusxalangani, yashil tasdiq belgisi chiqib yana nusxalash ikonkasiga qaytgani va QR kod to‘g‘ri o‘qilgani tekshirildi.
