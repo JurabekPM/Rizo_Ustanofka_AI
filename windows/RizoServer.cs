@@ -36,7 +36,8 @@ internal sealed class RizoServerWindow : Form
     private readonly Label qrPlaceholder = new Label();
     private readonly Label connectionDetails = new Label();
     private readonly Label addressLabel = new Label();
-    private readonly Button copyAddress = new ServerButton(ServerAction.Copy);
+    private readonly ServerButton copyAddress = new ServerButton(ServerAction.Copy);
+    private readonly ToolTip copyHint = new ToolTip();
     private string connectionAddress;
     private readonly Timer timer = new Timer { Interval = 1500 };
     private readonly Timer copyFeedback = new Timer { Interval = 1700 };
@@ -96,7 +97,7 @@ internal sealed class RizoServerWindow : Form
         copyFeedback.Tick += delegate
         {
             copyFeedback.Stop();
-            copyAddress.Text = CopyLabel;
+            copyAddress.SetCopied(false);
         };
         start.Click += async delegate { await StartServerAsync(); };
         stop.Click += async delegate { StopOwnedServer(); failure = null; await RefreshAsync(); };
@@ -113,6 +114,7 @@ internal sealed class RizoServerWindow : Form
         {
             timer.Stop();
             copyFeedback.Stop();
+            copyHint.Dispose();
             motion.Stop();
             motionClock.Stop();
             StopOwnedServer();
@@ -151,14 +153,16 @@ internal sealed class RizoServerWindow : Form
 
         var addressFrame = new ServerCard(ServerStyle.Soft, 9);
         addressFrame.SetBounds(20, 113, 326, 42);
-        ConfigureLabel(addressLabel, "", 12, 0, 302, 42, 10, ServerStyle.Text, FontStyle.Regular);
+        ConfigureLabel(addressLabel, "", 12, 0, 265, 42, 10, ServerStyle.Text, FontStyle.Regular);
         addressLabel.Font = new Font("Consolas", 11, FontStyle.Regular);
         addressLabel.TextAlign = ContentAlignment.MiddleLeft;
         addressLabel.AccessibleName = "Server manzili";
         addressFrame.Controls.Add(addressLabel);
+        ConfigureButton(copyAddress, "", 282, 4, 39, 34, ServerStyle.Soft, 0);
+        copyAddress.AccessibleName = CopyLabel;
+        copyHint.SetToolTip(copyAddress, CopyLabel);
+        addressFrame.Controls.Add(copyAddress);
         connectionCard.Controls.Add(addressFrame);
-        ConfigureButton(copyAddress, CopyLabel, 20, 167, 175, 34, ServerStyle.Surface, 0);
-        connectionCard.Controls.Add(copyAddress);
 
         var qrFrame = new ServerCard(ServerStyle.Surface, 14);
         qrFrame.SetBounds(370, 15, 192, 186);
@@ -183,7 +187,7 @@ internal sealed class RizoServerWindow : Form
         try
         {
             Clipboard.SetText(connectionAddress);
-            copyAddress.Text = "Nusxalandi";
+            copyAddress.SetCopied(true);
             copyFeedback.Stop();
             copyFeedback.Start();
         }
@@ -387,7 +391,7 @@ internal sealed class RizoServerWindow : Form
         if (connectionAddress == address) return;
         connectionAddress = address;
         copyFeedback.Stop();
-        copyAddress.Text = CopyLabel;
+        copyAddress.SetCopied(false);
         RefreshQrImage();
     }
 

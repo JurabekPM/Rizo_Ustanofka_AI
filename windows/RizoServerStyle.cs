@@ -117,7 +117,7 @@ internal enum ServerAction { Copy, Start, Stop }
 internal sealed class ServerButton : Button
 {
     private static readonly Palette CopyColors = new Palette(
-        ServerStyle.Soft, ServerStyle.VioletLight, ServerStyle.Text, ServerStyle.Stroke,
+        ServerStyle.Surface, ServerStyle.VioletLight, ServerStyle.Violet, ServerStyle.Stroke,
         ServerStyle.Disabled, ServerStyle.DisabledText, Color.Transparent);
     private static readonly Palette StartColors = new Palette(
         Color.FromArgb(22, 113, 70), Color.FromArgb(18, 93, 58), Color.White, Color.Transparent,
@@ -129,6 +129,7 @@ internal sealed class ServerButton : Button
     private readonly ServerAction action;
     private readonly Palette palette;
     private bool hovered;
+    private bool copied;
 
     internal ServerButton(ServerAction action)
     {
@@ -140,14 +141,24 @@ internal sealed class ServerButton : Button
         DoubleBuffered = true;
     }
 
+    internal void SetCopied(bool value)
+    {
+        if (copied == value) return;
+        copied = value;
+        Invalidate();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
         var fill = Enabled ? (hovered ? palette.Hover : palette.Fill) : palette.InactiveFill;
-        var ink = Enabled ? palette.Ink : palette.InactiveInk;
+        var ink = Enabled ? (copied ? ServerStyle.Success : palette.Ink) : palette.InactiveInk;
         var border = Enabled ? palette.Border : palette.InactiveBorder;
         ServerStyle.RoundedSurface(e.Graphics, ClientSize, 9, fill, border);
-        DrawCaption(e.Graphics, ink);
+        if (action == ServerAction.Copy)
+            DrawCopyIcon(e.Graphics, ink);
+        else
+            DrawCaption(e.Graphics, ink);
         if (Focused && ShowFocusCues)
         {
             var focus = Rectangle.Inflate(ClientRectangle, -4, -4);
@@ -155,16 +166,40 @@ internal sealed class ServerButton : Button
         }
     }
 
+    private void DrawCopyIcon(Graphics graphics, Color ink)
+    {
+        var scale = graphics.DpiX / 96f;
+        var x = Width / 2f - 8.5f * scale;
+        var y = Height / 2f - 8.5f * scale;
+        using (var pen = new Pen(ink, 1.6f * scale))
+        {
+            pen.StartCap = LineCap.Round;
+            pen.EndCap = LineCap.Round;
+            pen.LineJoin = LineJoin.Round;
+            if (copied)
+            {
+                graphics.DrawLines(pen, new[] {
+                    new PointF(x + 2 * scale, y + 9 * scale),
+                    new PointF(x + 7 * scale, y + 14 * scale),
+                    new PointF(x + 15 * scale, y + 5 * scale)
+                });
+                return;
+            }
+
+            graphics.DrawLines(pen, new[] {
+                new PointF(x, y + 12 * scale),
+                new PointF(x, y),
+                new PointF(x + 12 * scale, y),
+                new PointF(x + 12 * scale, y + 2 * scale)
+            });
+            graphics.DrawRectangle(pen, x + 5 * scale, y + 5 * scale, 12 * scale, 12 * scale);
+        }
+    }
+
     private void DrawCaption(Graphics graphics, Color ink)
     {
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
             | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
-        if (action == ServerAction.Copy)
-        {
-            TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, ink,
-                flags | TextFormatFlags.HorizontalCenter);
-            return;
-        }
 
         var scale = graphics.DpiX / 96f;
         var iconSize = (int)Math.Round(11 * scale);
