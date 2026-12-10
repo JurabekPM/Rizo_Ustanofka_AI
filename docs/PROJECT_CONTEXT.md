@@ -20,6 +20,8 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 
 Ovoz muvaffaqiyatli yuborilgach, Rizo Server bergan transkripsiya ID’si joriy yozuv bilan saqlanadi. Natija olish uzilib qolsa, **Qayta yuborish** shu ID bo‘yicha davom etadi. Yuborishning o‘zi uzilsa, avvalgi audio va so‘rov identifikatori bilan qayta yuboriladi. Xato turlari `domain`da qiymat sifatida belgilanadi, ularning o‘zbekcha yozuvlari `presentation`da tanlanadi.
 
+Bosh ekrandagi ovoz shari ekranning o‘z fonida chiziladi. Ovozli yozuvdan tayyor natija kelgach, matn mikrofon kapsulasi ustidagi tahrirlash oynasida ochiladi. Matnning bo‘laklab paydo bo‘lishi va yog‘du Compose’da boshqariladi. Tahrirlash va saqlash uchun to‘liq natija ishlatiladi. Mikrofon kapsulasi va tahrirlash oynasi ro‘yxat ustidagi xira shisha qatlamini ulashadi.
+
 ## GitHub va sinovlar
 
 - Kelishilgan tartib `origin/master` → `codex/…` branch → draft PR → GitHub’dagi merge → Studio’dagi `master`ni fast-forward yangilash. Kundalik qoidalar [AGENTS.md](../AGENTS.md)da.
@@ -34,3 +36,8 @@ Ovoz muvaffaqiyatli yuborilgach, Rizo Server bergan transkripsiya ID’si joriy 
 - Ovoz oqimi qatlamlarga ajratilgach, Samsung’da kapsulani bosib turib olingan bitta sinov yozuvi VoiceLab’ga yuborildi. Sinovda holat so‘roviga ikki marta vaqtinchalik xato berildi. Qayta urinish ayni transkripsiya ID’sidan haqiqiy matnni oldi va audio qayta yuklanmadi. Sinov qatori qo‘shilganda avvalgi tovarlar o‘zgarishsiz qoldi. Sinovdan so‘ng telefonning Wi‑Fi buildi va serverga ulanishi tekshirildi.
 - Ovoz refaktori uchun 10 ta Android unit testi, debug build, release lint va 5 ta server testi o‘tdi. Birlik testlari muvaffaqiyatsiz yuklashda o‘sha so‘rov identifikatoridan, holat xatosi yoki vaqt tugaganda o‘sha transkripsiya ID’sidan foydalanishni tekshiradi.
 - Server refaktoridan keyin 7 ta server testi o‘tdi. Samsung’da bosib turib yozilgan audio haqiqiy VoiceLab’ga bir marta yuklandi. Natijani so‘rashda sinov serveri ikki marta vaqtinchalik xato qaytardi. **Qayta yuborish** orqali ayni transkripsiya ID’sidan matn olindi. Telefonning avvalgi saqlangan tovarlari tekshirildi.
+- Kartasiz shar va shisha kapsula 2026-12-10 kuni Samsung’da och va to‘q mavzularda tekshirildi. Ro‘yxat surilganda ixcham AppBar ochildi. Qurilmadan eksport qilingan XLSX faylining 46 qatori saqlangan ro‘yxat bilan to‘liq mos keldi.
+- Samsung’dan yuborilgan yozuv uchun VoiceLab javobi suzuvchi oynada chiqdi. Ruscha nom `uz` rejimida noto‘g‘ri tanildi. Android 10 ta unit testi, release lint va Rizo Server’ning 7 ta testi o‘tdi.
+- Samsung’da suzuvchi oynani tahrirlab saqlash testi tahrirlangan nom saqlash amaliga to‘liq uzatilishini tekshirdi. Yakuniy APK o‘rnatilgach, saqlangan tovarlar fayli tekshirildi.
+- Ovoz shari, yozish kapsulasi va natija oynasidagi yog‘du 2026-12-10 kuni Samsung’da och va to‘q mavzularda kuchaytirildi va tekshirildi. Bir xil surish sinovida kadr vaqti p95 och mavzuda 17 ms dan 15 ms ga, to‘q mavzuda 15 ms dan 16 ms ga o‘zgardi.
+- Samsung’da bosib yozish, qo‘yib yuborish, natijani tahrirlash va Excel fayl tanlagichi tekshirildi. Ikki ovoz sinovi kompyuterdagi sinov javobi bilan bajarildi. VoiceLab aniqligi qayta o‘lchanmadi va kredit sarflanmadi. Yakuniy Wi-Fi APK o‘rnatildi va saqlangan tovarlar fayli o‘zgarishsiz qoldi.
