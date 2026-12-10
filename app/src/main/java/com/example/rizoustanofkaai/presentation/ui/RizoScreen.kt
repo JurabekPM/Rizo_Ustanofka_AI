@@ -1,5 +1,6 @@
 package com.example.rizoustanofkaai.presentation.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,16 +39,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,6 +69,9 @@ internal fun RizoScreen(model: RizoViewModel, onMicrophone: () -> Boolean, onExp
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     val listLayer = rememberGraphicsLayer()
+    var listPosition by remember { mutableStateOf<Offset?>(null) }
+    val voiceDraft = state.draft?.takeIf { it.fromVoice }
+    BackHandler(enabled = voiceDraft != null && !state.writing, onBack = model::closeDraft)
     var barHeight by remember { mutableIntStateOf(0) }
     var dockHeight by remember { mutableIntStateOf(0) }
     var heroHeight by remember { mutableIntStateOf(0) }
@@ -85,7 +93,7 @@ internal fun RizoScreen(model: RizoViewModel, onMicrophone: () -> Boolean, onExp
         Box(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().drawWithContent {
+                modifier = Modifier.fillMaxSize().onGloballyPositioned { listPosition = it.positionInRoot() }.drawWithContent {
                     listLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(listLayer)
                 },
@@ -98,7 +106,7 @@ internal fun RizoScreen(model: RizoViewModel, onMicrophone: () -> Boolean, onExp
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    VoicePrompt(Modifier.onSizeChanged { heroHeight = it.height })
+                    Spacer(Modifier.height(VoiceOrbSpace).onSizeChanged { heroHeight = it.height })
                 }
                 item {
                     if (compact) {
@@ -189,11 +197,28 @@ internal fun RizoScreen(model: RizoViewModel, onMicrophone: () -> Boolean, onExp
                 model::pauseRecording,
                 model::retryRecording,
                 model::discardRecording,
+                listLayer,
+                { listPosition },
                 Modifier.align(Alignment.BottomEnd).onSizeChanged { dockHeight = it.height },
-            )
+            ) {
+                voiceDraft?.let { draft ->
+                    VoiceResult(
+                        draft,
+                        state.writing,
+                        state.notice,
+                        onSave = { text ->
+                            model.changeDraft(text)
+                            model.saveDraft()
+                        },
+                        model::closeDraft,
+                        listLayer,
+                        { listPosition },
+                    )
+                }
+            }
         }
     }
-    state.draft?.let { draft -> ProductEditor(draft, state.writing, state.notice, model) }
+    state.draft?.takeUnless { it.fromVoice }?.let { draft -> ProductEditor(draft, state.writing, state.notice, model) }
 }
 
 @Composable
@@ -237,7 +262,6 @@ private fun EmptyList() {
 private fun ProductEditor(draft: ProductDraft, busy: Boolean, notice: Int?, model: RizoViewModel) {
     val valid = draft.nameToSave != null
     val title = when {
-        draft.fromVoice -> R.string.review_title
         draft.productId != null -> R.string.edit_title
         else -> R.string.manual_title
     }

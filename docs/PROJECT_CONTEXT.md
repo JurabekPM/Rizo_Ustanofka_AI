@@ -20,6 +20,8 @@ Kodni Codex’dagi ishchi nusxada o‘zgartiramiz. Android Studio nusxasida Stud
 
 Ovoz muvaffaqiyatli yuborilgach, Rizo Server bergan transkripsiya ID’si joriy yozuv bilan saqlanadi. Natija olish uzilib qolsa, **Qayta yuborish** shu ID bo‘yicha davom etadi. Yuborishning o‘zi uzilsa, avvalgi audio va so‘rov identifikatori bilan qayta yuboriladi. Xato turlari `domain`da qiymat sifatida belgilanadi, ularning o‘zbekcha yozuvlari `presentation`da tanlanadi.
 
+Bosh ekrandagi ovoz shari ekranning o‘z fonida chiziladi. Ovozli yozuvdan tayyor natija kelgach, matn mikrofon kapsulasi ustidagi tahrirlash oynasida ochiladi. Matnning bo‘laklab paydo bo‘lishi va yog‘du Compose’da boshqariladi. Tahrirlash va saqlash uchun to‘liq natija ishlatiladi. Mikrofon kapsulasi va tahrirlash oynasi ro‘yxat ustidagi xira shisha qatlamini ulashadi.
+
 ## GitHub va sinovlar
 
 - Kelishilgan tartib `origin/master` → `codex/…` branch → draft PR → GitHub’dagi merge → Studio’dagi `master`ni fast-forward yangilash. Kundalik qoidalar [AGENTS.md](../AGENTS.md)da.
