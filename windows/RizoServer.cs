@@ -21,6 +21,7 @@ internal sealed class RizoServerWindow : Form
     private readonly Label status = new Label();
     private readonly Label details = new Label();
     private const int StatusGlowPadding = 8;
+    private const int ActionSpacing = 12;
     private readonly ServerMark mark = new ServerMark { BackColor = ServerStyle.Page, TabStop = false };
     private readonly ServerCard statusCard = new ServerCard(ServerStyle.Surface, 16, StatusGlowPadding);
     private readonly ServerStatusDot statusDot = new ServerStatusDot { BackColor = ServerStyle.Surface, TabStop = false };
@@ -170,8 +171,8 @@ internal sealed class RizoServerWindow : Form
         connectionCard.Controls.Add(qrFrame);
         Controls.Add(connectionCard);
 
-        ConfigureButton(stop, "To‘xtatish", 310, 428, 134, 42, ServerStyle.Page, 1);
         ConfigureButton(start, "Ishga tushirish", 456, 428, 158, 42, ServerStyle.Page, 2);
+        ConfigureButton(stop, "To‘xtatish", start.Left - ActionSpacing - 134, 428, 134, 42, ServerStyle.Page, 1);
         Controls.Add(stop);
         Controls.Add(start);
     }
@@ -286,7 +287,11 @@ internal sealed class RizoServerWindow : Form
         var address = health == null ? null : GetPhoneAddress(health.lanAddress);
         RenderConnection(address);
         var owned = IsRunning(ownedServer);
-        start.Enabled = project != null && !changing && health == null && !owned;
+        var canShowStart = !changing && health == null && !owned;
+        start.Visible = canShowStart;
+        start.Enabled = canShowStart && project != null;
+        stop.Left = (canShowStart ? start.Left - (int)Math.Round(ActionSpacing * DeviceDpi / 96f) : start.Right)
+            - stop.Width;
         stop.Enabled = !changing && owned;
         if (changing)
         {
