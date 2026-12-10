@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 internal static class ServerStyle
@@ -271,20 +272,42 @@ internal sealed class ServerMark : Control
         Invalidate();
     }
 
+    internal static Icon CreateTrayIcon()
+    {
+        using (var bitmap = new Bitmap(32, 32))
+        {
+            using (var graphics = Graphics.FromImage(bitmap)) DrawMark(graphics, bitmap.Size, null);
+            var handle = bitmap.GetHicon();
+            try
+            {
+                using (var icon = Icon.FromHandle(handle)) return (Icon)icon.Clone();
+            }
+            finally { DestroyIcon(handle); }
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
+
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
-        ServerStyle.RoundedSurface(e.Graphics, ClientSize, 14, ServerStyle.VioletLight, Color.Transparent);
-        using (var pen = new Pen(ServerStyle.Violet, Width * 0.052f))
+        DrawMark(e.Graphics, ClientSize, phase);
+    }
+
+    private static void DrawMark(Graphics graphics, Size size, float? phase)
+    {
+        ServerStyle.RoundedSurface(graphics, size, size.Width * 0.28f, ServerStyle.VioletLight, Color.Transparent);
+        using (var pen = new Pen(ServerStyle.Violet, size.Width * 0.052f))
         {
             pen.StartCap = LineCap.Round;
             pen.EndCap = LineCap.Round;
             for (var index = 0; index < Heights.Length; index++)
             {
-                var x = Width * (0.5f + (index - 2) * 0.12f);
+                var x = size.Width * (0.5f + (index - 2) * 0.12f);
                 var pulse = phase.HasValue ? 0.84f + 0.34f * (float)Math.Sin(phase.Value - index * 0.92f) : 1f;
-                var half = Height * Heights[index] * pulse * 0.5f;
-                e.Graphics.DrawLine(pen, x, Height * 0.5f - half, x, Height * 0.5f + half);
+                var half = size.Height * Heights[index] * pulse * 0.5f;
+                graphics.DrawLine(pen, x, size.Height * 0.5f - half, x, size.Height * 0.5f + half);
             }
         }
     }

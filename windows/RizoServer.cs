@@ -22,6 +22,8 @@ internal sealed class RizoServerWindow : Form
     private readonly Label details = new Label();
     private const int StatusGlowPadding = 8;
     private const int ActionSpacing = 12;
+    private const string InstanceName = "RizoServer.Installed";
+    private static readonly string BundledNode = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime", "node.exe");
     private readonly ServerMark mark = new ServerMark { BackColor = ServerStyle.Page, TabStop = false };
     private readonly ServerCard statusCard = new ServerCard(ServerStyle.Surface, 16, StatusGlowPadding);
     private readonly ServerStatusDot statusDot = new ServerStatusDot { BackColor = ServerStyle.Surface, TabStop = false };
@@ -38,6 +40,12 @@ internal sealed class RizoServerWindow : Form
     private readonly Label addressLabel = new Label();
     private readonly ServerButton copyAddress = new ServerButton(ServerAction.Copy);
     private readonly ToolTip copyHint = new ToolTip();
+    private readonly NotifyIcon tray = new NotifyIcon();
+    private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
+    private readonly ToolStripMenuItem trayStop = new ToolStripMenuItem("Serverni to‘xtatish");
+    private readonly LinkLabel settings = new LinkLabel();
+    private bool exiting;
+    private bool trayTipShown;
     private string connectionAddress;
     private readonly Timer timer = new Timer { Interval = 1500 };
     private readonly Timer copyFeedback = new Timer { Interval = 1700 };
@@ -66,7 +74,22 @@ internal sealed class RizoServerWindow : Form
         Application.SetCompatibleTextRenderingDefault(false);
         try
         {
-            Application.Run(new RizoServerWindow());
+            if (!File.Exists(BundledNode))
+            {
+                Application.Run(new RizoServerWindow(null));
+                return;
+            }
+
+            using (var showWindow = new System.Threading.EventWaitHandle(
+                false, System.Threading.EventResetMode.AutoReset, InstanceName + ".Show"))
+            {
+                bool firstInstance;
+                using (var instance = new System.Threading.Mutex(false, InstanceName, out firstInstance))
+                {
+                    if (firstInstance) Application.Run(new RizoServerWindow(showWindow));
+                    else showWindow.Set();
+                }
+            }
         }
         catch (Exception)
         {
@@ -75,7 +98,7 @@ internal sealed class RizoServerWindow : Form
         }
     }
 
-    private RizoServerWindow()
+    private RizoServerWindow(System.Threading.EventWaitHandle showWindow)
     {
         SuspendLayout();
         Text = "Rizo Server";
@@ -92,6 +115,15 @@ internal sealed class RizoServerWindow : Form
         healthAddress = new Uri("http://127.0.0.1:" + port + "/health");
 
         BuildLayout();
+        tray.Icon = ServerMark.CreateTrayIcon();
+        tray.Text = Text;
+        trayMenu.Items.Add("Rizo Server’ni ochish", null, delegate { RestoreWindow(); });
+        trayStop.Click += async delegate { await StopServerAsync(); };
+        trayMenu.Items.Add(trayStop);
+        trayMenu.Items.Add(new ToolStripSeparator());
+        trayMenu.Items.Add("Chiqish", null, delegate { exiting = true; Close(); });
+        tray.ContextMenuStrip = trayMenu;
+        tray.DoubleClick += delegate { RestoreWindow(); };
         qr.SizeChanged += delegate { RefreshQrImage(); };
         copyAddress.Click += CopyConnectionAddress;
         copyFeedback.Tick += delegate
@@ -100,8 +132,12 @@ internal sealed class RizoServerWindow : Form
             copyAddress.SetCopied(false);
         };
         start.Click += async delegate { await StartServerAsync(); };
-        stop.Click += async delegate { StopOwnedServer(); failure = null; await RefreshAsync(); };
-        timer.Tick += async delegate { await RefreshAsync(); };
+        stop.Click += async delegate { await StopServerAsync(); };
+        timer.Tick += async delegate
+        {
+            if (showWindow != null && showWindow.WaitOne(0)) RestoreWindow();
+            await RefreshAsync();
+        };
         motion.Tick += delegate { Animate(); };
         VisibleChanged += delegate { UpdateMotion(); };
         Resize += delegate { UpdateMotion(); };
@@ -110,11 +146,15 @@ internal sealed class RizoServerWindow : Form
             await RefreshAsync();
             if (!IsDisposed) timer.Start();
         };
-        FormClosing += delegate
+        FormClosed += delegate
         {
             timer.Stop();
             copyFeedback.Stop();
             copyHint.Dispose();
+            tray.Visible = false;
+            tray.Icon.Dispose();
+            tray.Dispose();
+            trayMenu.Dispose();
             motion.Stop();
             motionClock.Stop();
             StopOwnedServer();
@@ -126,12 +166,73 @@ internal sealed class RizoServerWindow : Form
         Render(null);
     }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (e.CloseReason == CloseReason.UserClosing && !exiting &&
+            (serverActive || changing || IsRunning(ownedServer)))
+        {
+            e.Cancel = true;
+            tray.Visible = true;
+            Hide();
+            if (!trayTipShown)
+            {
+                trayTipShown = true;
+                tray.ShowBalloonTip(2500, Text, "Server fonda ishlayapti. Oynani treydan qayta ochishingiz mumkin.", ToolTipIcon.Info);
+            }
+        }
+        base.OnFormClosing(e);
+    }
+
+    private void RestoreWindow()
+    {
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    private async Task StopServerAsync()
+    {
+        StopOwnedServer();
+        failure = null;
+        await RefreshAsync();
+    }
+
+    private void EditSettings()
+    {
+        try
+        {
+            var file = Path.Combine(project, "server", ".env");
+            if (!File.Exists(file)) File.Copy(Path.Combine(project, "server", ".env.example"), file);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "notepad.exe"),
+                Arguments = "\"" + file + "\"",
+                UseShellExecute = true
+            });
+            return;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+        MessageBox.Show(this, "Server sozlamalarini ochib bo‘lmadi.", Text,
+            MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
     private void BuildLayout()
     {
         mark.SetBounds(26, 21, 50, 50);
         Controls.Add(mark);
-        Controls.Add(MakeLabel("Rizo Server", 90, 16, 524, 39, 22, ServerStyle.Text, FontStyle.Bold));
-        Controls.Add(MakeLabel("Rizo Ustanofka AI", 92, 56, 522, 21, 10, ServerStyle.Muted, FontStyle.Regular));
+        Controls.Add(MakeLabel("Rizo Server", 90, 16, 410, 39, 22, ServerStyle.Text, FontStyle.Bold));
+        Controls.Add(MakeLabel("Rizo Ustanofka AI", 92, 56, 408, 21, 10, ServerStyle.Muted, FontStyle.Regular));
+        if (project != null && File.Exists(BundledNode))
+        {
+            ConfigureLabel(settings, "Sozlamalar", 504, 29, 110, 32, 10, ServerStyle.Violet, FontStyle.Bold);
+            settings.TextAlign = ContentAlignment.MiddleRight;
+            settings.LinkColor = ServerStyle.Violet;
+            settings.LinkBehavior = LinkBehavior.HoverUnderline;
+            settings.LinkClicked += delegate { EditSettings(); };
+            Controls.Add(settings);
+        }
 
         statusCard.SetBounds(26 - StatusGlowPadding, 94 - StatusGlowPadding,
             588 + 2 * StatusGlowPadding, 84 + 2 * StatusGlowPadding);
@@ -297,6 +398,7 @@ internal sealed class RizoServerWindow : Form
         stop.Left = (canShowStart ? start.Left - (int)Math.Round(ActionSpacing * DeviceDpi / 96f) : start.Right)
             - stop.Width;
         stop.Enabled = !changing && owned;
+        trayStop.Enabled = stop.Enabled;
         if (changing)
         {
             status.Text = "Server ishga tushmoqda";
@@ -477,6 +579,7 @@ internal sealed class RizoServerWindow : Form
 
     private static string FindNode()
     {
+        if (File.Exists(BundledNode)) return BundledNode;
         var standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe");
         if (File.Exists(standard)) return standard;
         using (var resource = typeof(RizoServerWindow).Assembly.GetManifestResourceStream("RizoNodePath"))
