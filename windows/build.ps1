@@ -9,6 +9,9 @@ if (-not (Test-Path -LiteralPath $compiler)) {
 
 $source = Join-Path $PSScriptRoot 'RizoServer.cs'
 $application = Join-Path $PSScriptRoot 'RizoServer.exe'
+$style = Join-Path $PSScriptRoot 'RizoServerStyle.cs'
+$manifest = Join-Path $PSScriptRoot 'RizoServer.manifest'
+$appConfig = Join-Path $PSScriptRoot 'RizoServer.App.config'
 $notice = Join-Path $PSScriptRoot 'QRCoder.LICENSE.txt'
 $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('rizo-windows-' + [Guid]::NewGuid().ToString('N'))
@@ -45,10 +48,11 @@ try {
         '/reference:System.Net.Http.dll', '/reference:System.Web.Extensions.dll',
         "/reference:$qrLibrary", "/resource:$qrLibrary,RizoQRCoder",
         "/resource:$notice,RizoQRCoderLicense", "/resource:$runtimeHint,RizoNodePath",
-        "/out:$application", $source
+        "/win32manifest:$manifest", "/out:$application", $source, $style
     )
     & $compiler @options
     if ($LASTEXITCODE -ne 0) { throw "Rizo Server build failed with exit code $LASTEXITCODE." }
+    Copy-Item -LiteralPath $appConfig -Destination "$application.config" -Force
     Write-Output $application
 } finally {
     foreach ($file in @($qrLibrary, $runtimeHint, $download)) {

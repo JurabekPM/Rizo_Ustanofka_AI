@@ -7,26 +7,35 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using QRCoder;
 
+[assembly: TargetFramework(".NETFramework,Version=v4.7")]
+
 internal sealed class RizoServerWindow : Form
 {
-    private static readonly Color Forest = Color.FromArgb(23, 59, 50);
-    private static readonly Color Leaf = Color.FromArgb(204, 243, 171);
-    private static readonly Color Paper = Color.FromArgb(243, 245, 238);
-    private static readonly Color Muted = Color.FromArgb(80, 100, 89);
+    private const string CopyLabel = "Manzilni nusxalash";
     private readonly Label status = new Label();
     private readonly Label details = new Label();
-    private readonly Button start = new Button();
-    private readonly Button stop = new Button();
-    private readonly PictureBox qr = new PictureBox { BackColor = Color.White, SizeMode = PictureBoxSizeMode.CenterImage };
+    private readonly ServerStatusDot statusDot = new ServerStatusDot { BackColor = ServerStyle.Surface };
+    private readonly Button start = new ServerButton(true);
+    private readonly Button stop = new ServerButton(false);
+    private readonly PictureBox qr = new PictureBox
+    {
+        AccessibleName = "Rizo Server QR kodi",
+        BackColor = Color.White,
+        SizeMode = PictureBoxSizeMode.CenterImage,
+    };
+    private readonly Label qrPlaceholder = new Label();
     private readonly Label connectionDetails = new Label();
-    private readonly Button copyAddress = new Button();
+    private readonly Label addressLabel = new Label();
+    private readonly Button copyAddress = new ServerButton(false);
     private string connectionAddress;
     private readonly Timer timer = new Timer { Interval = 1500 };
+    private readonly Timer copyFeedback = new Timer { Interval = 1700 };
     private readonly HttpClient http = new HttpClient(new HttpClientHandler
     {
         UseProxy = false,
@@ -59,60 +68,112 @@ internal sealed class RizoServerWindow : Form
 
     private RizoServerWindow()
     {
+        SuspendLayout();
         Text = "Rizo Server";
         Font = new Font("Segoe UI", 10);
+        AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(520, 522);
+        ClientSize = new Size(640, 486);
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        ShowIcon = false;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Paper;
+        BackColor = ServerStyle.Page;
         var port = ReadPort(project);
         healthAddress = new Uri("http://127.0.0.1:" + port + "/health");
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 96, BackColor = Forest };
-        header.Controls.Add(MakeLabel("Rizo Server", 24, 16, 460, 39, 22, Color.White, FontStyle.Bold));
-        header.Controls.Add(MakeLabel("Rizo Ustanofka AI", 26, 55, 460, 24, 10, Leaf, FontStyle.Regular));
-
-        var card = new Panel { Left = 24, Top = 116, Width = 472, Height = 86, BackColor = Color.White };
-        ConfigureLabel(status, "Server tekshirilmoqda…", 15, 12, 440, 26, 13, Forest, FontStyle.Bold);
-        ConfigureLabel(details, "", 16, 43, 440, 36, 10, Muted, FontStyle.Regular);
-        card.Controls.Add(status);
-        card.Controls.Add(details);
-        Controls.Add(card);
-        Controls.Add(header);
-
-        var connectionCard = new Panel { Left = 24, Top = 216, Width = 472, Height = 218, BackColor = Color.White };
-        qr.SetBounds(12, 12, 194, 194);
-        connectionCard.Controls.Add(qr);
-        connectionCard.Controls.Add(MakeLabel("Telefonni ulash", 228, 22, 220, 32, 14, Forest, FontStyle.Bold));
-        ConfigureLabel(connectionDetails, "", 228, 62, 220, 76, 10, Muted, FontStyle.Regular);
-        ConfigureButton(copyAddress, "Manzilni nusxalash", 228, 146, 200, Leaf, Forest);
-        copyAddress.Click += delegate
+        BuildLayout();
+        qr.SizeChanged += delegate { RefreshQrImage(); };
+        copyAddress.Click += CopyConnectionAddress;
+        copyFeedback.Tick += delegate
         {
-            try { if (connectionAddress != null) Clipboard.SetText(connectionAddress); }
-            catch (ExternalException) { }
+            copyFeedback.Stop();
+            copyAddress.Text = CopyLabel;
         };
-        connectionCard.Controls.Add(connectionDetails);
-        connectionCard.Controls.Add(copyAddress);
-        Controls.Add(connectionCard);
-
-        ConfigureButton(start, "Ishga tushirish", 24, 452, 224, Leaf, Forest);
-        ConfigureButton(stop, "To‘xtatish", 264, 452, 232, Color.White, Forest);
-        Controls.Add(start);
-        Controls.Add(stop);
         start.Click += async delegate { await StartServerAsync(); };
         stop.Click += async delegate { StopOwnedServer(); failure = null; await RefreshAsync(); };
         timer.Tick += async delegate { await RefreshAsync(); };
-        Shown += async delegate { await RefreshAsync(); timer.Start(); };
+        Shown += async delegate
+        {
+            await RefreshAsync();
+            if (!IsDisposed) timer.Start();
+        };
         FormClosing += delegate
         {
             timer.Stop();
+            copyFeedback.Stop();
             StopOwnedServer();
             http.Dispose();
             if (qr.Image != null) qr.Image.Dispose();
         };
+        ResumeLayout(false);
+        PerformLayout();
         Render(null);
+    }
+
+    private void BuildLayout()
+    {
+        var mark = new ServerMark { BackColor = ServerStyle.Page };
+        mark.SetBounds(26, 21, 50, 50);
+        Controls.Add(mark);
+        Controls.Add(MakeLabel("Rizo Server", 90, 16, 524, 39, 22, ServerStyle.Text, FontStyle.Bold));
+        Controls.Add(MakeLabel("Rizo Ustanofka AI", 92, 56, 522, 21, 10, ServerStyle.Muted, FontStyle.Regular));
+
+        var statusCard = new ServerCard(ServerStyle.Surface, 16);
+        statusCard.SetBounds(26, 94, 588, 84);
+        statusDot.SetBounds(20, 20, 24, 24);
+        statusCard.Controls.Add(statusDot);
+        ConfigureLabel(status, "", 55, 13, 513, 27, 13, ServerStyle.Text, FontStyle.Bold);
+        ConfigureLabel(details, "", 55, 43, 513, 35, 10, ServerStyle.Muted, FontStyle.Regular);
+        statusCard.Controls.Add(status);
+        statusCard.Controls.Add(details);
+        Controls.Add(statusCard);
+
+        var connectionCard = new ServerCard(ServerStyle.Surface, 16);
+        connectionCard.SetBounds(26, 194, 588, 216);
+        connectionCard.Controls.Add(MakeLabel("Telefonni ulash", 20, 18, 325, 35, 17, ServerStyle.Text, FontStyle.Bold));
+        ConfigureLabel(connectionDetails, "", 20, 59, 325, 49, 10, ServerStyle.Muted, FontStyle.Regular);
+        connectionCard.Controls.Add(connectionDetails);
+
+        var addressFrame = new ServerCard(ServerStyle.Soft, 9);
+        addressFrame.SetBounds(20, 113, 326, 42);
+        ConfigureLabel(addressLabel, "", 12, 0, 302, 42, 10, ServerStyle.Text, FontStyle.Regular);
+        addressLabel.Font = new Font("Consolas", 11, FontStyle.Regular);
+        addressLabel.TextAlign = ContentAlignment.MiddleLeft;
+        addressLabel.AccessibleName = "Server manzili";
+        addressFrame.Controls.Add(addressLabel);
+        connectionCard.Controls.Add(addressFrame);
+        ConfigureButton(copyAddress, CopyLabel, 20, 167, 175, 34, ServerStyle.Surface, 0);
+        connectionCard.Controls.Add(copyAddress);
+
+        var qrFrame = new ServerCard(ServerStyle.Surface, 14);
+        qrFrame.SetBounds(370, 15, 192, 186);
+        qr.SetBounds(12, 9, 168, 168);
+        qrFrame.Controls.Add(qr);
+        ConfigureLabel(qrPlaceholder, "QR kod\nhozircha mavjud emas", 15, 60, 162, 64, 10,
+            ServerStyle.Muted, FontStyle.Regular);
+        qrPlaceholder.TextAlign = ContentAlignment.MiddleCenter;
+        qrFrame.Controls.Add(qrPlaceholder);
+        connectionCard.Controls.Add(qrFrame);
+        Controls.Add(connectionCard);
+
+        ConfigureButton(stop, "To‘xtatish", 310, 428, 134, 42, ServerStyle.Page, 1);
+        ConfigureButton(start, "Ishga tushirish", 456, 428, 158, 42, ServerStyle.Page, 2);
+        Controls.Add(stop);
+        Controls.Add(start);
+    }
+
+    private void CopyConnectionAddress(object sender, EventArgs e)
+    {
+        if (connectionAddress == null) return;
+        try
+        {
+            Clipboard.SetText(connectionAddress);
+            copyAddress.Text = "Nusxalandi";
+            copyFeedback.Stop();
+            copyFeedback.Start();
+        }
+        catch (ExternalException) { }
     }
 
     private static Assembly LoadEmbeddedLibrary(object sender, ResolveEventArgs args)
@@ -209,43 +270,60 @@ internal sealed class RizoServerWindow : Form
 
     private void Render(Health health)
     {
-        RenderConnection(health == null ? null : GetPhoneAddress(health.lanAddress));
+        var address = health == null ? null : GetPhoneAddress(health.lanAddress);
+        RenderConnection(address);
         var owned = IsRunning(ownedServer);
         start.Enabled = project != null && !changing && health == null && !owned;
         stop.Enabled = !changing && owned;
         if (changing)
         {
             status.Text = "Server ishga tushmoqda";
-            details.Text = healthAddress.Authority;
+            details.Text = "Server holati tekshirilmoqda…";
+            statusDot.SetColors(ServerStyle.Violet, ServerStyle.VioletLight);
         }
         else if (health != null)
         {
             status.Text = health.configured ? "Server ishlayapti" : "Server ishlayapti · kalit kerak";
             details.Text = !health.configured ? "VoiceLab kalitini server/.env fayliga kiriting."
-                : !string.IsNullOrEmpty(health.lanAddress) ? "Wi-Fi · " + health.lanAddress
-                : owned ? "VoiceLab ovoz xizmati · " + healthAddress.Authority
-                : "VoiceLab ovoz xizmati · server boshqa jarayonda ochiq";
+                : address != null ? "Telefonni Wi-Fi orqali ulash mumkin."
+                : "Mahalliy server faol. Telefon uchun Wi-Fi ulanishini yoqing.";
+            statusDot.SetColors(health.configured ? ServerStyle.Success : ServerStyle.Alert,
+                health.configured ? ServerStyle.SuccessLight : ServerStyle.AlertLight);
         }
         else
         {
             status.Text = "Server to‘xtagan";
             details.Text = failure ?? (project == null
                 ? "Ilovani Rizo loyiha papkasi ichiga joylang."
-                : "Samsung sinovi uchun serverni ishga tushiring.");
+                : "Telefonni ulash uchun serverni ishga tushiring.");
+            statusDot.SetColors(failure == null ? ServerStyle.Muted : ServerStyle.Alert,
+                failure == null ? ServerStyle.Disabled : ServerStyle.AlertLight);
         }
     }
 
     private void RenderConnection(string address)
     {
-        copyAddress.Enabled = address != null;
-        connectionDetails.Text = address == null
-            ? "QR kod chiqishi uchun serverning Wi-Fi ulanishini yoqing."
-            : address + Environment.NewLine + Environment.NewLine +
-                "Rizo ilovasida Server sozlamalari orqali QR kodni skanerlang.";
+        var available = address != null;
+        copyAddress.Enabled = available;
+        qr.Visible = available;
+        qrPlaceholder.Visible = !available;
+        addressLabel.Text = address ?? "Wi-Fi manzili mavjud emas";
+        addressLabel.ForeColor = available ? ServerStyle.Text : ServerStyle.Muted;
+        connectionDetails.Text = available
+            ? "Rizo ilovasidagi Server sozlamalarida QR kodni skanerlang."
+            : "Telefon uchun QR kod server Wi-Fi orqali ochilganda chiqadi.";
         if (connectionAddress == address) return;
         connectionAddress = address;
+        copyFeedback.Stop();
+        copyAddress.Text = CopyLabel;
+        RefreshQrImage();
+    }
+
+    private void RefreshQrImage()
+    {
+        var width = Math.Min(qr.ClientSize.Width, qr.ClientSize.Height);
         var previous = qr.Image;
-        qr.Image = address == null ? null : CreateQrImage(address, qr.ClientSize.Width);
+        qr.Image = connectionAddress == null || width <= 0 ? null : CreateQrImage(connectionAddress, width);
         if (previous != null) previous.Dispose();
     }
 
@@ -360,17 +438,17 @@ internal sealed class RizoServerWindow : Form
         label.SetBounds(x, y, width, height);
         label.Font = new Font("Segoe UI", fontSize, style);
         label.ForeColor = color;
+        label.BackColor = Color.Transparent;
     }
 
-    private static void ConfigureButton(Button button, string text, int x, int y, int width, Color background, Color color)
+    private static void ConfigureButton(Button button, string text, int x, int y, int width, int height,
+        Color background, int tabIndex)
     {
         button.Text = text;
-        button.SetBounds(x, y, width, 48);
+        button.SetBounds(x, y, width, height);
         button.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        button.FlatStyle = FlatStyle.Flat;
-        button.FlatAppearance.BorderSize = 0;
         button.BackColor = background;
-        button.ForeColor = color;
+        button.TabIndex = tabIndex;
     }
 
     public sealed class Health

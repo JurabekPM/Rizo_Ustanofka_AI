@@ -27,7 +27,7 @@ VoiceLab onlayn taklifida Sado ASR v2’ni ko‘rsatadi. API model versiyasini t
 
 ## Rizo Server Windows ilovasi
 
-`windows/RizoServer.exe` ni oching, keyin **Ishga tushirish**ni bosing. Server ishlashi davomida oynani ochiq qoldiring. **To‘xtatish** shu oynadan boshlangan serverni to‘xtatadi. Windows ilovasini loyiha ichida saqlang.
+`windows/RizoServer.exe` ni oching, keyin **Ishga tushirish**ni bosing. Server ishlashi davomida oynani ochiq qoldiring. **To‘xtatish** shu oynadan boshlangan serverni to‘xtatadi. `windows/RizoServer.exe` va `windows/RizoServer.exe.config` fayllarini bir papkada, loyiha ichida saqlang. Yuqori DPI ko‘rinishi Windows 10 va 11’da .NET Framework 4.7 yoki yangirog‘i bilan ishlaydi.
 
 Qayta yig‘ish uchun loyiha papkasida `.\windows\build.ps1` ni ishga tushiring.
 

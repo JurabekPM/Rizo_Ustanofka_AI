@@ -13,6 +13,7 @@ local.properties
 /server/.env.*
 !/server/.env.example
 /windows/RizoServer.exe
+/windows/RizoServer.exe.config
 *.log
 *.jks
 *.keystore
