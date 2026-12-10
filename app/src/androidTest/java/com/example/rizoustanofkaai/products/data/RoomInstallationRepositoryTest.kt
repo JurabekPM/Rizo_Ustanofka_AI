@@ -32,7 +32,7 @@ class RoomInstallationRepositoryTest {
         val old = temporary.newFolder()
         val json = """[{"id":"one","name":"O‘zak 1,5 mm"},{"id":"two","name":"Nasos 200-2"}]"""
         val file = File(old, "products.json").apply { writeText(json) }
-        database().use { db ->
+        withDatabase { db ->
             val repository = RoomInstallationRepository(db, JsonProductRepository(old), "Oldingi ro‘yxat")
             val visits = listOf(async { repository.list() }, async { repository.list() }).awaitAll()
             val imported = visits.first().single()
@@ -51,7 +51,7 @@ class RoomInstallationRepositoryTest {
     fun retriesFailedImportsWithoutDroppingLegacyData() = runBlocking {
         val old = temporary.newFolder()
         val file = File(old, "products.json").apply { writeText("[") }
-        database().use { db ->
+        withDatabase { db ->
             val repository = RoomInstallationRepository(db, JsonProductRepository(old), "Oldingi ro‘yxat")
             assertTrue(runCatching { repository.list() }.exceptionOrNull() is IOException)
             assertEquals("[", file.readText())
@@ -62,7 +62,7 @@ class RoomInstallationRepositoryTest {
 
     @Test
     fun visitsWithTheSameShopNameStaySeparateDuringEditingAndExport() = runBlocking {
-        database().use { db ->
+        withDatabase { db ->
             val repository = RoomInstallationRepository(db, JsonProductRepository(temporary.newFolder()), "Oldingi ro‘yxat")
             assertTrue(repository.list().isEmpty())
             val first = repository.create("Baraka market")
@@ -87,6 +87,12 @@ class RoomInstallationRepositoryTest {
         }
     }
 
-    private fun database(): InventoryDatabase =
-        Room.inMemoryDatabaseBuilder(context, InventoryDatabase::class.java).build()
+    private suspend fun withDatabase(test: suspend (InventoryDatabase) -> Unit) {
+        val database = Room.inMemoryDatabaseBuilder(context, InventoryDatabase::class.java).build()
+        try {
+            test(database)
+        } finally {
+            database.close()
+        }
+    }
 }
