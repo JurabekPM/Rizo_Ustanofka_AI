@@ -80,15 +80,18 @@ internal fun VoiceResult(
             if (revealed <= ends.size) revealed++
         }
     }
-    val isRevealing = revealed <= ends.size && text == original
+    val shownChunks = revealed
+    val isRevealing = shownChunks in 1..ends.size && text == original
     val energy by animateFloatAsState(if (isRevealing) .98f else .47f, tween(410), label = "voice result glow")
-    val transform = remember(revealed, isRevealing) {
-        if (!isRevealing) null else OutputTransformation {
-            val start = ends.getOrElse(revealed - 2) { 0 }
-            val end = ends[revealed - 1]
-            if (asCharSequence().toString() == original) {
-                addStyle(SpanStyle(color = IncomingInk), start, end)
-                if (end < length) addStyle(SpanStyle(color = Color.Transparent), end, length)
+    val transform = remember(shownChunks, isRevealing) {
+        if (!isRevealing) null else {
+            val start = ends.getOrElse(shownChunks - 2) { 0 }
+            val end = ends[shownChunks - 1]
+            OutputTransformation {
+                if (asCharSequence().toString() == original) {
+                    addStyle(SpanStyle(color = IncomingInk), start, end)
+                    if (end < length) addStyle(SpanStyle(color = Color.Transparent), end, length)
+                }
             }
         }
     }
